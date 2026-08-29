@@ -185,6 +185,7 @@ class SpecVersionServiceImplTest {
         spec.setStatus("draft");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specVersionMapper.insert(any())).thenReturn(1);
+        when(specMapper.updateById(spec)).thenReturn(1);
 
         SfSpecVersion result = specVersionService.createVersion(1L, "7", "new content", "first version");
 
@@ -234,6 +235,23 @@ class SpecVersionServiceImplTest {
         assertThat(spec.getStatus()).isEqualTo("archived");
         verify(specVersionMapper, never()).insert(any());
         verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void createVersion_concurrentModification_throwsConflict() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specVersionMapper.insert(any())).thenReturn(1);
+        when(specMapper.updateById(spec)).thenReturn(0);
+
+        // G1 made the HTTP contract numeric ("v1" is a PARAM_ERROR), so the
+        // 0-row conflict path is reached with a valid numeric version.
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "1", "new content", "first version"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
     }
 
     // ------------------------------------------------------------------
