@@ -10,6 +10,14 @@ rows that need a human decision.
    `BaseEntity` column parity.
 2. `20261214_spec_governance_g3.sql` — `UNIQUE (spec_id, version)` on
    `sf_spec_version`.
+3. `20261214_spec_governance_g4.sql` — creates `sf_spec_change` and its index
+   on databases built before the audit trail existed. Without it every spec
+   write fails when the audit insert cannot find the table.
+4. Run the RBAC seed (`docker/postgres/seeds/20261214_spec_rbac_seed.md`).
+5. Roll the spec service.
+
+The RBAC seed document points back to this file; follow this order regardless
+of which document you start from.
 
 ## G1: status vocabulary
 

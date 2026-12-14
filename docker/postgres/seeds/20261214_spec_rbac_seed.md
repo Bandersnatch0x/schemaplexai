@@ -15,7 +15,8 @@ the spec service is rolled out:
 
 ## Order of operations
 
-1. Run the G1 data migration (`docker/postgres/migrations/20261214_spec_governance_g1.sql`).
+1. Run the spec migrations in the order given by
+   `docker/postgres/migrations/README.md` (G1 → G3 → G4 audit table).
 2. Run this seed once per tenant (and optionally per user):
    ```bash
    psql "$DB_URL" -v ON_ERROR_STOP=1 -v tenant_id=1 -v user_id=42 \
