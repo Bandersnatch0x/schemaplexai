@@ -21,7 +21,7 @@ public class SpecVersionController {
 
     private final SpecVersionService specVersionService;
 
-    @Operation(summary = "创建规格版本")
+    @Operation(summary = "创建规格版本（draft/published 可创建；published 创建后回到 draft，其余状态 FORBIDDEN）")
     @PostMapping
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<Long> create(@RequestBody SfSpecVersion version) {
@@ -73,7 +73,7 @@ public class SpecVersionController {
         return Result.success(specVersionService.diff(versionAId, versionBId));
     }
 
-    @Operation(summary = "发布规格版本")
+    @Operation(summary = "创建并发布规格版本（同创建语义：draft/published 可创建）")
     @PostMapping("/publish")
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<SfSpecVersion> publish(@RequestParam Long specId,

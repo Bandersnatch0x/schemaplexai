@@ -92,6 +92,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "渲染 System Prompt 注入片段（Agent 执行时注入，见 spec-management §5）")
     @GetMapping("/{id}/prompt-fragment")
+    @PreAuthorize("hasAuthority('spec:review')")
     public Result<String> buildPromptFragment(@PathVariable Long id) {
         return Result.success(specSteeringService.buildPromptFragment(id));
     }

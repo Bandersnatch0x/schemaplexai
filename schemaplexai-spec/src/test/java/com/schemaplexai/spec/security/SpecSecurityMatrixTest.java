@@ -103,6 +103,18 @@ class SpecSecurityMatrixTest {
     }
 
     @Test
+    void steeringPromptFragment_requiresReviewAuthority() {
+        assertThat(preAuthorizeOn(SpecSteeringController.class, "buildPromptFragment"))
+                .isEqualTo("hasAuthority('spec:review')");
+    }
+
+    @Test
+    void changeAuditRead_requiresReviewAuthority() {
+        assertThat(preAuthorizeOn(SpecController.class, "getChanges"))
+                .isEqualTo("hasAuthority('spec:review')");
+    }
+
+    @Test
     void template_writesRequireEditorAuthority() {
         assertThat(preAuthorizeOn(SpecTemplateController.class, "create"))
                 .isEqualTo("hasAuthority('spec:write')");
