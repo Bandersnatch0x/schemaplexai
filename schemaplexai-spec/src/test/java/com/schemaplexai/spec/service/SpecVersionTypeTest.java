@@ -74,6 +74,7 @@ class SpecVersionTypeTest {
         spec.setStatus("draft");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specVersionMapper.insert(any())).thenReturn(1);
+        when(specMapper.updateById(spec)).thenReturn(1);
 
         SfSpecVersion result = specVersionService.createVersion(1L, "7", "content", "log");
 
@@ -89,6 +90,7 @@ class SpecVersionTypeTest {
         spec.setId(1L);
         spec.setContent("content");
         when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specMapper.updateById(spec)).thenReturn(1);
 
         SfSpecVersion latest = new SfSpecVersion();
         latest.setVersion(7);
