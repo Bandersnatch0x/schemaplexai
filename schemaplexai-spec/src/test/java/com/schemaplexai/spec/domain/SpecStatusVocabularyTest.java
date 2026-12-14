@@ -20,4 +20,10 @@ class SpecStatusVocabularyTest {
     void approved_isNotReviewable() {
         assertThat(SpecStatus.isReviewable("approved")).isFalse();
     }
+
+    @Test
+    void rejected_isTerminal_notEditableNotReviewable() {
+        assertThat(SpecStatus.isEditable("rejected")).isFalse();
+        assertThat(SpecStatus.isReviewable("rejected")).isFalse();
+    }
 }

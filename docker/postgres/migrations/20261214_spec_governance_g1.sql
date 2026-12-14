@@ -12,9 +12,16 @@
 --
 -- Unknown status values are intentionally NOT mapped; list them with the
 -- section 0 queries and resolve them manually before the service rollout.
+-- REJECTED maps to the terminal 'rejected' state (SpecStatus.REJECTED).
+-- DEPRECATED (part of the authoritative spec vocabulary) has no application
+-- state in this release and is reported by section 0 only; its semantics must
+-- be decided by a human — it is never auto-mapped here.
 
 -- 0) Pre-checks (read-only)
 SELECT status, count(*) FROM sf_spec GROUP BY status ORDER BY 1;
+-- DEPRECATED rows: decide manually (keep / map / archive), do NOT auto-map.
+SELECT id, status FROM sf_spec WHERE upper(status) = 'DEPRECATED' ORDER BY id;
+SELECT count(*) FROM sf_spec WHERE upper(status) = 'DEPRECATED';
 -- version::text keeps these queries valid whether the column is INT already
 -- or still VARCHAR on a legacy database.
 SELECT id, spec_id, version FROM sf_spec_version WHERE version::text !~ '^[0-9]+$' LIMIT 50;
