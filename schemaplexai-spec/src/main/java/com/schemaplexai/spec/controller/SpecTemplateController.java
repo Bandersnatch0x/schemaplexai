@@ -7,6 +7,7 @@ import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
 import com.schemaplexai.spec.entity.SfSpecTemplate;
 import com.schemaplexai.spec.service.SpecTemplateService;
+import com.schemaplexai.spec.util.SpecServerFields;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class SpecTemplateController {
     @PostMapping
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<Long> create(@RequestBody SfSpecTemplate template) {
+        SpecServerFields.clearForCreate(template);
         specTemplateService.save(template);
         return Result.success(template.getId());
     }
@@ -37,6 +39,7 @@ public class SpecTemplateController {
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecTemplate template) {
         template.setId(id);
+        SpecServerFields.clearForUpdate(template);
         return Result.success(specTemplateService.updateById(template));
     }
 

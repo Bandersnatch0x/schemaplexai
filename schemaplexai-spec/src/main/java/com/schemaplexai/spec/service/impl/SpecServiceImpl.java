@@ -14,6 +14,7 @@ import com.schemaplexai.spec.mapper.SfSpecTemplateMapper;
 import com.schemaplexai.spec.mapper.SfSpecVersionMapper;
 import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
+import com.schemaplexai.spec.util.SpecServerFields;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -40,6 +41,10 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         if (spec == null) {
             throw new BaseException(ResultCode.PARAM_ERROR, "spec is required");
         }
+        // Server-controlled columns (id / tenant / deleted / audit stamps /
+        // optimistic-lock version) never come from the request body.
+        SpecServerFields.clearForCreate(spec);
+        spec.setVersion(null);
         // Lifecycle always starts in draft; a client-supplied status cannot
         // shortcut the draft -> in_review -> approved -> published chain.
         spec.setStatus(SpecStatus.DRAFT);

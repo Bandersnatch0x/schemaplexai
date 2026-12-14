@@ -8,6 +8,7 @@ import com.schemaplexai.spec.service.SpecSteeringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,7 +45,12 @@ class SpecSteeringControllerTest {
 
     @Test
     void create_returnsId() {
-        when(specSteeringService.save(any())).thenReturn(true);
+        // The server clears the body id and the id generator assigns a new one.
+        when(specSteeringService.save(any())).thenAnswer(invocation -> {
+            SfSpecSteering saved = invocation.getArgument(0);
+            saved.setId(1L);
+            return true;
+        });
 
         Result<Long> result = specSteeringController.create(steering);
 
@@ -60,6 +66,52 @@ class SpecSteeringControllerTest {
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).isTrue();
+    }
+
+    @Test
+    void create_clearsServerControlledFieldsFromBody() {
+        SfSpecSteering body = new SfSpecSteering();
+        body.setId(99L);
+        body.setTenantId("999");
+        body.setDeleted(1);
+        body.setCreatedBy(7L);
+        body.setUpdatedBy(8L);
+        body.setDirection("enhance");
+        when(specSteeringService.save(any())).thenReturn(true);
+
+        specSteeringController.create(body);
+
+        ArgumentCaptor<SfSpecSteering> captor = ArgumentCaptor.forClass(SfSpecSteering.class);
+        verify(specSteeringService).save(captor.capture());
+        SfSpecSteering saved = captor.getValue();
+        assertThat(saved.getId()).isNull();
+        assertThat(saved.getTenantId()).isNull();
+        assertThat(saved.getDeleted()).isNull();
+        assertThat(saved.getCreatedBy()).isNull();
+        assertThat(saved.getUpdatedBy()).isNull();
+        assertThat(saved.getDirection()).isEqualTo("enhance");
+    }
+
+    @Test
+    void update_clearsServerControlledFieldsButKeepsPathId() {
+        SfSpecSteering body = new SfSpecSteering();
+        body.setTenantId("999");
+        body.setDeleted(1);
+        body.setCreatedBy(7L);
+        body.setUpdatedBy(8L);
+        body.setDirection("enhance");
+        when(specSteeringService.updateById(any())).thenReturn(true);
+
+        specSteeringController.update(5L, body);
+
+        ArgumentCaptor<SfSpecSteering> captor = ArgumentCaptor.forClass(SfSpecSteering.class);
+        verify(specSteeringService).updateById(captor.capture());
+        SfSpecSteering updated = captor.getValue();
+        assertThat(updated.getId()).isEqualTo(5L);
+        assertThat(updated.getTenantId()).isNull();
+        assertThat(updated.getDeleted()).isNull();
+        assertThat(updated.getCreatedBy()).isNull();
+        assertThat(updated.getUpdatedBy()).isNull();
     }
 
     @Test

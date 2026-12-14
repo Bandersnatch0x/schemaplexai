@@ -91,6 +91,29 @@ class SpecServiceImplTest {
         verify(changeTracker).recordCreation(input);
     }
 
+    @Test
+    void createSpec_clientSuppliedServerFields_areCleared() {
+        SfSpec input = new SfSpec();
+        input.setId(99L);
+        input.setTenantId("999");
+        input.setDeleted(1);
+        input.setCreatedBy(7L);
+        input.setUpdatedBy(8L);
+        input.setVersion(9);
+        input.setTitle("T");
+
+        SfSpec result = specService.createSpec(input);
+
+        assertThat(result.getId()).isNull();
+        assertThat(result.getTenantId()).isNull();
+        assertThat(result.getDeleted()).isNull();
+        assertThat(result.getCreatedBy()).isNull();
+        assertThat(result.getUpdatedBy()).isNull();
+        assertThat(result.getVersion()).isNull();
+        assertThat(result.getTitle()).isEqualTo("T");
+        verify(specMapper).insert(input);
+    }
+
     // ------------------------------------------------------------------
     // updateSpec (draft-only edit guard)
     // ------------------------------------------------------------------

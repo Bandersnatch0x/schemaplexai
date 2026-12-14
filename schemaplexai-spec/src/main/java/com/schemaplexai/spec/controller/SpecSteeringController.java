@@ -6,6 +6,7 @@ import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpecSteering;
 import com.schemaplexai.spec.service.SpecSteeringService;
+import com.schemaplexai.spec.util.SpecServerFields;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class SpecSteeringController {
     @PostMapping
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<Long> create(@RequestBody SfSpecSteering steering) {
+        SpecServerFields.clearForCreate(steering);
         specSteeringService.save(steering);
         return Result.success(steering.getId());
     }
@@ -36,6 +38,7 @@ public class SpecSteeringController {
     @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecSteering steering) {
         steering.setId(id);
+        SpecServerFields.clearForUpdate(steering);
         return Result.success(specSteeringService.updateById(steering));
     }
 
