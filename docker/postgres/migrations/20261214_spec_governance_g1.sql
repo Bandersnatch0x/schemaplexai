@@ -15,8 +15,10 @@
 
 -- 0) Pre-checks (read-only)
 SELECT status, count(*) FROM sf_spec GROUP BY status ORDER BY 1;
-SELECT id, spec_id, version FROM sf_spec_version WHERE version !~ '^[0-9]+$' LIMIT 50;
-SELECT count(*) FROM sf_spec_version WHERE version !~ '^[0-9]+$';
+-- version::text keeps these queries valid whether the column is INT already
+-- or still VARCHAR on a legacy database.
+SELECT id, spec_id, version FROM sf_spec_version WHERE version::text !~ '^[0-9]+$' LIMIT 50;
+SELECT count(*) FROM sf_spec_version WHERE version::text !~ '^[0-9]+$';
 
 -- 1) Status vocabulary (only maps known legacy values)
 UPDATE sf_spec SET status = CASE upper(status)
