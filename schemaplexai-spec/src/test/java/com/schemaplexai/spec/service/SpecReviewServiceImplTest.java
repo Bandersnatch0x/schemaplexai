@@ -135,12 +135,49 @@ class SpecReviewServiceImplTest {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
         spec.setStatus("draft");
-        when(specMapper.selectById(1L)).thenReturn(spec);
-        when(specReviewMapper.insert(any())).thenReturn(1);
 
-        specReviewService.submitReview(1L, 10L, "PENDING", "Reviewing");
+        assertThatThrownBy(() -> specReviewService.submitReview(1L, 10L, "PENDING", "Reviewing"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.PARAM_ERROR.getCode());
 
         assertThat(spec.getStatus()).isEqualTo("draft");
+        verify(specMapper, never()).selectById(any());
+        verify(specReviewMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void submitReview_publishedSpec_throwsForbiddenWithoutWrites() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("published");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+
+        assertThatThrownBy(() -> specReviewService.submitReview(1L, 10L, "REJECTED", "rollback"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        assertThat(spec.getStatus()).isEqualTo("published");
+        verify(specReviewMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void submitReview_archivedSpec_throwsForbiddenWithoutWrites() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("archived");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+
+        assertThatThrownBy(() -> specReviewService.submitReview(1L, 10L, "APPROVED", "revive"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        assertThat(spec.getStatus()).isEqualTo("archived");
+        verify(specReviewMapper, never()).insert(any());
         verify(specMapper, never()).updateById(any());
     }
 
@@ -148,6 +185,7 @@ class SpecReviewServiceImplTest {
     void submitReview_success_insertsReview() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
+        spec.setStatus("draft");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
 
