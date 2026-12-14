@@ -148,6 +148,8 @@ CREATE TABLE sf_spec_document (
     doc_type        VARCHAR(32) NOT NULL,
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by      BIGINT,
+    updated_by      BIGINT,
     deleted         INT NOT NULL DEFAULT 0
 );
 
@@ -159,7 +161,9 @@ CREATE TABLE sf_spec_version (
     content         TEXT,
     change_log      VARCHAR(512),
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by      BIGINT,
+    updated_by      BIGINT,
     deleted         INT NOT NULL DEFAULT 0
 );
 
@@ -172,6 +176,8 @@ CREATE TABLE sf_spec_template (
     status          VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by      BIGINT,
+    updated_by      BIGINT,
     deleted         INT NOT NULL DEFAULT 0
 );
 
@@ -184,6 +190,8 @@ CREATE TABLE sf_spec_steering (
     acceptance_criteria TEXT,
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by      BIGINT,
+    updated_by      BIGINT,
     deleted         INT NOT NULL DEFAULT 0
 );
 
@@ -196,6 +204,8 @@ CREATE TABLE sf_spec_review (
     comment         TEXT,
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by      BIGINT,
+    updated_by      BIGINT,
     deleted         INT NOT NULL DEFAULT 0
 );
 
