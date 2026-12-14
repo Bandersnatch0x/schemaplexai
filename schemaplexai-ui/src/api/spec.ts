@@ -3,7 +3,7 @@ import request from './request'
 export interface SpecItem {
   id: string
   name: string
-  version: string
+  version: number
   type: string
   status: string
   content?: string
