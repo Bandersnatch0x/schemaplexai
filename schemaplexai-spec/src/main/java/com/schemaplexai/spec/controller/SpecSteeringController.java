@@ -9,6 +9,7 @@ import com.schemaplexai.spec.service.SpecSteeringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +25,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "创建导向规则")
     @PostMapping
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Long> create(@RequestBody SfSpecSteering steering) {
         specSteeringService.save(steering);
         return Result.success(steering.getId());
@@ -31,6 +33,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "更新导向规则")
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecSteering steering) {
         steering.setId(id);
         return Result.success(specSteeringService.updateById(steering));
@@ -38,6 +41,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "删除导向规则")
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specSteeringService.removeById(id));
     }

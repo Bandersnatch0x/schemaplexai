@@ -1,5 +1,6 @@
 package com.schemaplexai.spec.controller;
 
+import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.page.PageParam;
 import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
@@ -9,8 +10,21 @@ import com.schemaplexai.spec.service.SpecReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Review endpoints (issue 925).
+ * <p>
+ * Review decisions are append-only: the raw {@code POST /spec/reviews} and
+ * {@code PUT /spec/reviews/{id}} endpoints were removed because they could
+ * insert an arbitrary status or rewrite a past decision without going through
+ * the lifecycle state machine. {@code POST /spec/reviews/submit} is the single
+ * entry point, and the reviewer identity comes from the authenticated
+ * principal — never from a request parameter.
+ */
 @RestController
 @RequestMapping("/spec/reviews")
 @RequiredArgsConstructor
@@ -19,22 +33,9 @@ public class SpecReviewController {
 
     private final SpecReviewService specReviewService;
 
-    @Operation(summary = "创建规格评审")
-    @PostMapping
-    public Result<Long> create(@RequestBody SfSpecReview review) {
-        specReviewService.save(review);
-        return Result.success(review.getId());
-    }
-
-    @Operation(summary = "更新规格评审")
-    @PutMapping("/{id}")
-    public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecReview review) {
-        review.setId(id);
-        return Result.success(specReviewService.updateById(review));
-    }
-
     @Operation(summary = "删除规格评审")
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('spec:review')")
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specReviewService.removeById(id));
     }
@@ -59,10 +60,33 @@ public class SpecReviewController {
 
     @Operation(summary = "提交规格评审")
     @PostMapping("/submit")
+    @PreAuthorize("hasAuthority('spec:review')")
     public Result<SfSpecReview> submitReview(@RequestParam Long specId,
-                                              @RequestParam Long reviewerId,
                                               @RequestParam String status,
-                                              @RequestParam(required = false) String comment) {
-        return Result.success(specReviewService.submitReview(specId, reviewerId, status, comment));
+                                              @RequestParam(required = false) String comment,
+                                              Authentication authentication) {
+        return Result.success(
+                specReviewService.submitReview(specId, reviewerId(authentication), status, comment));
+    }
+
+    /**
+     * Reviewer identity is the authenticated principal (the JWT subject set by
+     * {@code GatewayAuthFilter}); a caller cannot submit a decision under
+     * someone else's id. Non-numeric subjects cannot be mapped onto the
+     * {@code BIGINT reviewer_id} column and are rejected as unauthorized.
+     */
+    private static Long reviewerId(Authentication authentication) {
+        if (authentication == null
+                || authentication instanceof AnonymousAuthenticationToken
+                || !authentication.isAuthenticated()) {
+            throw new BaseException(ResultCode.UNAUTHORIZED, "authentication is required");
+        }
+        String principal = String.valueOf(authentication.getPrincipal());
+        try {
+            return Long.valueOf(principal.trim());
+        } catch (NumberFormatException e) {
+            throw new BaseException(ResultCode.UNAUTHORIZED,
+                    "authenticated principal is not a numeric user id: " + principal);
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.schemaplexai.spec.service.SpecTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,6 +26,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "创建规格模板")
     @PostMapping
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Long> create(@RequestBody SfSpecTemplate template) {
         specTemplateService.save(template);
         return Result.success(template.getId());
@@ -32,6 +34,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "更新规格模板")
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecTemplate template) {
         template.setId(id);
         return Result.success(specTemplateService.updateById(template));
@@ -39,6 +42,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "删除规格模板")
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specTemplateService.removeById(id));
     }
@@ -63,6 +67,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "应用规格模板")
     @PostMapping("/{id}/apply")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<SfSpec> applyTemplate(@PathVariable Long id,
                                          @RequestParam(required = false) Long specId,
                                          @RequestParam String title,
@@ -85,6 +90,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "克隆规格模板")
     @PostMapping("/{id}/clone")
+    @PreAuthorize("hasAuthority('spec:write')")
     public Result<SfSpecTemplate> cloneTemplate(@PathVariable Long id, @RequestParam String newName) {
         return Result.success(specTemplateService.cloneTemplate(id, newName));
     }

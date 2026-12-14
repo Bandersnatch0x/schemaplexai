@@ -47,13 +47,17 @@ class SpecVersionControllerTest {
     // ========== CRUD ==========
 
     @Test
-    void create_returnsId() {
-        when(specVersionService.save(any())).thenReturn(true);
+    void create_routesThroughCreateVersionInsteadOfRawSave() {
+        SfSpecVersion created = new SfSpecVersion();
+        created.setId(9L);
+        when(specVersionService.createVersion(1L, "1", "content", "init")).thenReturn(created);
 
         Result<Long> result = specVersionController.create(version);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isEqualTo(1L);
+        assertThat(result.getData()).isEqualTo(9L);
+        verify(specVersionService).createVersion(1L, "1", "content", "init");
+        verify(specVersionService, never()).save(any());
     }
 
     @Test
@@ -67,13 +71,14 @@ class SpecVersionControllerTest {
     }
 
     @Test
-    void delete_returnsBoolean() {
-        when(specVersionService.removeById(1L)).thenReturn(true);
+    void delete_alwaysRejected_snapshotsImmutable() {
+        when(specVersionService.deleteVersion(1L))
+                .thenThrow(new BaseException(ResultCode.FORBIDDEN, "immutable"));
 
-        Result<Boolean> result = specVersionController.delete(1L);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isTrue();
+        assertThatThrownBy(() -> specVersionController.delete(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
     }
 
     @Test

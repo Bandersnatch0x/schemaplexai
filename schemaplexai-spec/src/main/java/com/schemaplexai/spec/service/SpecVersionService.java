@@ -25,4 +25,14 @@ public interface SpecVersionService extends IService<SfSpecVersion> {
      * @return never returns normally; always throws
      */
     boolean updateVersion(Long id, SfSpecVersion version);
+
+    /**
+     * Delete a version snapshot. Snapshots are immutable audit records, so
+     * deletion is always rejected with FORBIDDEN as well; archive the owning
+     * spec instead of erasing its history.
+     *
+     * @param id the version id
+     * @return never returns normally; always throws
+     */
+    boolean deleteVersion(Long id);
 }

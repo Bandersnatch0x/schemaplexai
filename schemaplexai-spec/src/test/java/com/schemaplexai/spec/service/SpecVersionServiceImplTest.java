@@ -214,4 +214,14 @@ class SpecVersionServiceImplTest {
 
         verify(specVersionMapper, never()).updateById(any());
     }
+
+    @Test
+    void deleteVersion_alwaysThrowsForbidden_snapshotsImmutable() {
+        assertThatThrownBy(() -> specVersionService.deleteVersion(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        verifyNoInteractions(specVersionMapper);
+    }
 }

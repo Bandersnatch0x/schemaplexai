@@ -108,4 +108,12 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
         throw new BaseException(ResultCode.FORBIDDEN,
                 "Spec version snapshots are immutable; create a new version instead of editing version " + id);
     }
+
+    @Override
+    public boolean deleteVersion(Long id) {
+        // Same immutability contract as updateVersion: a published snapshot is
+        // the audit trail of what was approved, so it cannot be erased.
+        throw new BaseException(ResultCode.FORBIDDEN,
+                "Spec version snapshots are immutable; archive the spec instead of deleting version " + id);
+    }
 }
