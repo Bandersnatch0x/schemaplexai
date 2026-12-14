@@ -5,7 +5,9 @@ import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
+import com.schemaplexai.spec.entity.SfSpecChange;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +25,7 @@ import java.util.Optional;
 public class SpecController {
 
     private final SpecService specService;
+    private final SpecChangeTracker specChangeTracker;
 
     @Operation(summary = "创建需求规格")
     @PostMapping
@@ -63,7 +66,7 @@ public class SpecController {
         return Result.success(PageResult.of(page.getRecords(), page.getTotal(), pageParam.getCurrent(), pageParam.getSize()));
     }
 
-    @Operation(summary = "发布需求规格")
+    @Operation(summary = "发布需求规格（仅 approved 可发布；发布不可重复，非 approved 返回 FORBIDDEN）")
     @PostMapping("/{id}/publish")
     @PreAuthorize("hasAuthority('spec:publish')")
     public Result<SfSpecVersion> publishSpec(@PathVariable Long id) {
@@ -82,6 +85,13 @@ public class SpecController {
     @PreAuthorize("hasAuthority('spec:rollback')")
     public Result<SfSpec> rollbackSpec(@PathVariable Long id, @RequestParam Long versionId) {
         return Result.success(specService.rollbackSpec(id, versionId));
+    }
+
+    @Operation(summary = "查询需求规格变更审计（字段级，按 changed_at 升序）")
+    @GetMapping("/{id}/changes")
+    @PreAuthorize("hasAuthority('spec:review')")
+    public Result<List<SfSpecChange>> getChanges(@PathVariable Long id) {
+        return Result.success(specChangeTracker.listBySpec(id));
     }
 
     @Operation(summary = "获取最新版本")

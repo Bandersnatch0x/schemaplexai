@@ -1,7 +1,6 @@
 package com.schemaplexai.spec.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.spec.entity.SfSpec;
 import com.schemaplexai.spec.entity.SfSpecChange;
 import com.schemaplexai.spec.mapper.SfSpecChangeMapper;
@@ -84,14 +83,14 @@ public class SpecChangeTracker {
                 currentUserId(), LocalDateTime.now());
     }
 
-    /** Audit trail of a single spec, oldest change first. */
+    /**
+     * Audit trail of a single spec, oldest change first. Tenant scoping is
+     * left to the MyBatis-Plus tenant-line interceptor: a hand-written
+     * tenant_id condition duplicates it and binds a String against BIGINT.
+     */
     public List<SfSpecChange> listBySpec(Long specId) {
         LambdaQueryWrapper<SfSpecChange> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecChange::getSpecId, specId);
-        String tenantId = TenantContextHolder.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SfSpecChange::getTenantId, tenantId);
-        }
         wrapper.orderByAsc(SfSpecChange::getChangedAt).orderByAsc(SfSpecChange::getId);
         return changeMapper.selectList(wrapper);
     }

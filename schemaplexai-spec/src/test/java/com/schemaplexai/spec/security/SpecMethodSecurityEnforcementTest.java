@@ -3,6 +3,7 @@ package com.schemaplexai.spec.security;
 import com.schemaplexai.spec.controller.SpecController;
 import com.schemaplexai.spec.entity.SfSpec;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,8 @@ class SpecMethodSecurityEnforcementTest {
         context = new AnnotationConfigApplicationContext();
         context.register(TestSecurityConfig.class);
         context.registerBean("specController", SpecController.class,
-                () -> new SpecController(context.getBean(SpecService.class)));
+                () -> new SpecController(context.getBean(SpecService.class),
+                        context.getBean(SpecChangeTracker.class)));
         context.refresh();
         specService = context.getBean(SpecService.class);
         controller = context.getBean(SpecController.class);
@@ -138,6 +140,11 @@ class SpecMethodSecurityEnforcementTest {
         @Bean
         SpecService specService() {
             return mock(SpecService.class);
+        }
+
+        @Bean
+        SpecChangeTracker specChangeTracker() {
+            return mock(SpecChangeTracker.class);
         }
     }
 }

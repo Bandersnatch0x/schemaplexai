@@ -5,7 +5,9 @@ import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
+import com.schemaplexai.spec.entity.SfSpecChange;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,9 @@ class SpecControllerTest {
 
     @Mock
     private SpecService specService;
+
+    @Mock
+    private SpecChangeTracker specChangeTracker;
 
     @InjectMocks
     private SpecController specController;
@@ -139,6 +144,20 @@ class SpecControllerTest {
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).isTrue();
+    }
+
+    @Test
+    void getChanges_returnsAuditTrail() {
+        SfSpecChange change = new SfSpecChange();
+        change.setSpecId(1L);
+        change.setFieldName("status");
+        when(specChangeTracker.listBySpec(1L)).thenReturn(List.of(change));
+
+        Result<List<SfSpecChange>> result = specController.getChanges(1L);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData()).hasSize(1);
+        verify(specChangeTracker).listBySpec(1L);
     }
 
     @Test
