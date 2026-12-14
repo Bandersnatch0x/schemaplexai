@@ -7,6 +7,7 @@ import com.schemaplexai.spec.entity.SfSpecVersion;
 import com.schemaplexai.spec.mapper.SfSpecMapper;
 import com.schemaplexai.spec.mapper.SfSpecTemplateMapper;
 import com.schemaplexai.spec.mapper.SfSpecVersionMapper;
+import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.impl.SpecServiceImpl;
 import com.schemaplexai.spec.service.impl.SpecVersionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,9 @@ class SpecVersionTypeTest {
 
     @Mock
     private SfSpecTemplateMapper specTemplateMapper;
+
+    @Mock
+    private SpecChangeTracker changeTracker;
 
     @InjectMocks
     private SpecVersionServiceImpl specVersionService;
@@ -88,6 +92,7 @@ class SpecVersionTypeTest {
     void publishSpec_withExistingVersion7_createsVersion8() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
+        spec.setStatus("approved");
         spec.setContent("content");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specMapper.updateById(spec)).thenReturn(1);
@@ -95,6 +100,7 @@ class SpecVersionTypeTest {
         SfSpecVersion latest = new SfSpecVersion();
         latest.setVersion(7);
         when(specVersionMapper.selectOne(any())).thenReturn(latest);
+        when(specVersionMapper.insert(any())).thenReturn(1);
 
         SfSpecVersion result = specService.publishSpec(1L);
 

@@ -123,25 +123,14 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
                     "Spec " + specId + " was modified concurrently; reload and retry");
         }
 
-        String tenantId = TenantContextHolder.getTenantId();
-        LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SfSpecVersion::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecVersion::getTenantId, tenantId);
-        }
-        // LIMIT 1: a spec may already have several version rows; without it
-        // MyBatis-Plus selectOne throws on multi-row results, which would make
-        // the second publish fail.
-        wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
-        SfSpecVersion latest = specVersionMapper.selectOne(wrapper);
-
+        SfSpecVersion latest = selectLatestVersion(specId);
         int nextVersionNumber = latest == null || latest.getVersion() == null ? 1 : latest.getVersion() + 1;
 
         SfSpecVersion version = new SfSpecVersion();
         version.setSpecId(specId);
         version.setVersion(nextVersionNumber);
         version.setContent(spec.getContent());
-version.setChangeLog("Published version " + nextVersionNumber);
+        version.setChangeLog("Published version " + nextVersionNumber);
         try {
             specVersionMapper.insert(version);
         } catch (DuplicateKeyException e) {
@@ -203,24 +192,34 @@ version.setChangeLog("Published version " + nextVersionNumber);
             throw new BaseException(ResultCode.CONFLICT,
                     "Spec " + specId + " was modified concurrently; reload and retry");
         }
-        changeTracker.recordUpdate(before, spec, versionId);
-        log.info("Rolled back spec {} to version snapshot {}", specId, versionId);
+
+        // A rollback is recorded as a NEW snapshot with the next version
+        // number: the historical number is never reused (UNIQUE(spec_id,
+        // version) would reject it, and the snapshot itself is immutable).
+        SfSpecVersion latest = selectLatestVersion(specId);
+        int nextVersionNumber = latest == null || latest.getVersion() == null ? 1 : latest.getVersion() + 1;
+        SfSpecVersion rollbackVersion = new SfSpecVersion();
+        rollbackVersion.setSpecId(specId);
+        rollbackVersion.setVersion(nextVersionNumber);
+        rollbackVersion.setContent(snapshot.getContent());
+        rollbackVersion.setChangeLog("Rolled back to version " + snapshot.getVersion());
+        try {
+            specVersionMapper.insert(rollbackVersion);
+        } catch (DuplicateKeyException e) {
+            throw new BaseException(ResultCode.CONFLICT,
+                    "Version " + nextVersionNumber + " was created concurrently for spec " + specId);
+        }
+
+        changeTracker.recordUpdate(before, spec, rollbackVersion.getId());
+        log.info("Rolled back spec {} to version snapshot {} as new version {}",
+                specId, versionId, nextVersionNumber);
         return spec;
     }
 
     @Override
     public Optional<SfSpecVersion> getLatestVersion(Long specId) {
         validateSpecId(specId);
-        String tenantId = TenantContextHolder.getTenantId();
-        LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SfSpecVersion::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecVersion::getTenantId, tenantId);
-        }
-        // LIMIT 1: same multi-row guard as publishSpec.
-        wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
-        SfSpecVersion latest = specVersionMapper.selectOne(wrapper);
-        return Optional.ofNullable(latest);
+        return Optional.ofNullable(selectLatestVersion(specId));
     }
 
     @Override
@@ -273,6 +272,22 @@ version.setChangeLog("Published version " + nextVersionNumber);
         }
         log.info("Deleted spec {}", id);
         return rows > 0;
+    }
+
+    /**
+     * Latest version row of the spec. LIMIT 1: a spec may already have several
+     * version rows; without it MyBatis-Plus selectOne throws on multi-row
+     * results.
+     */
+    private SfSpecVersion selectLatestVersion(Long specId) {
+        String tenantId = TenantContextHolder.getTenantId();
+        LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SfSpecVersion::getSpecId, specId);
+        if (tenantId != null) {
+            wrapper.eq(SfSpecVersion::getTenantId, tenantId);
+        }
+        wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
+        return specVersionMapper.selectOne(wrapper);
     }
 
     private void validateSpecId(Long specId) {

@@ -365,6 +365,7 @@ class SpecServiceImplTest {
     void publishSpec_duplicateVersionOnConcurrentInsert_throwsConflict() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
+        spec.setStatus(com.schemaplexai.spec.domain.SpecStatus.APPROVED);
         spec.setContent("content");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specMapper.updateById(spec)).thenReturn(1);
@@ -410,6 +411,26 @@ class SpecServiceImplTest {
                 .isInstanceOf(BaseException.class)
                 .extracting("code")
                 .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        verify(specMapper, never()).updateById(any());
+        verify(specVersionMapper, never()).insert(any());
+    }
+
+    @Test
+    void publishSpec_nonApprovedStatuses_throwForbiddenWithoutWrites() {
+        for (String status : new String[]{"draft", "in_review", "rejected", "archived", "published"}) {
+            SfSpec spec = new SfSpec();
+            spec.setId(1L);
+            spec.setContent("content");
+            spec.setStatus(status);
+            when(specMapper.selectById(1L)).thenReturn(spec);
+
+            assertThatThrownBy(() -> specService.publishSpec(1L))
+                    .as("status " + status)
+                    .isInstanceOf(BaseException.class)
+                    .extracting("code")
+                    .isEqualTo(ResultCode.FORBIDDEN.getCode());
+        }
 
         verify(specMapper, never()).updateById(any());
         verify(specVersionMapper, never()).insert(any());
@@ -546,17 +567,52 @@ class SpecServiceImplTest {
         SfSpecVersion snapshot = new SfSpecVersion();
         snapshot.setId(5L);
         snapshot.setSpecId(1L);
+        snapshot.setVersion(5);
         snapshot.setContent("known good content");
         when(specVersionMapper.selectById(5L)).thenReturn(snapshot);
+
+        // The latest version is 7, so the rollback snapshot must be 8 — the
+        // historical number (5) is never reused.
+        SfSpecVersion latest = new SfSpecVersion();
+        latest.setVersion(7);
+        when(specVersionMapper.selectOne(any())).thenReturn(latest);
 
         SfSpec result = specService.rollbackSpec(1L, 5L);
 
         assertThat(result.getContent()).isEqualTo("known good content");
         assertThat(result.getStatus()).isEqualTo("draft");
         assertThat(result.getUpdatedAt()).isNotNull();
+        ArgumentCaptor<SfSpecVersion> inserted = ArgumentCaptor.forClass(SfSpecVersion.class);
+        verify(specVersionMapper).insert(inserted.capture());
+        assertThat(inserted.getValue().getVersion()).isEqualTo(8);
+        assertThat(inserted.getValue().getContent()).isEqualTo("known good content");
+        assertThat(inserted.getValue().getChangeLog()).isEqualTo("Rolled back to version 5");
         verify(specMapper).updateById(spec);
         // The historical snapshot itself must never be rewritten.
         verify(specVersionMapper, never()).updateById(any());
+    }
+
+    @Test
+    void rollbackSpec_duplicateKeyOnConcurrentInsert_throwsConflict() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("published");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specMapper.updateById(spec)).thenReturn(1);
+
+        SfSpecVersion snapshot = new SfSpecVersion();
+        snapshot.setId(5L);
+        snapshot.setSpecId(1L);
+        snapshot.setVersion(5);
+        snapshot.setContent("known good content");
+        when(specVersionMapper.selectById(5L)).thenReturn(snapshot);
+
+        when(specVersionMapper.insert(any())).thenThrow(new DuplicateKeyException("dup"));
+
+        assertThatThrownBy(() -> specService.rollbackSpec(1L, 5L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
     }
 
     @Test
@@ -577,6 +633,8 @@ class SpecServiceImplTest {
                 .isInstanceOf(BaseException.class)
                 .extracting("code")
                 .isEqualTo(ResultCode.CONFLICT.getCode());
+
+        verify(specVersionMapper, never()).insert(any());
     }
 
     // ------------------------------------------------------------------

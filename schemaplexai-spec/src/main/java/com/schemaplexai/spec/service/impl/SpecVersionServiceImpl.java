@@ -64,13 +64,18 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND, "Spec not found: " + specId);
         }
-        // Edit guard (spec-management §3.1): creating a version overwrites the
-        // spec's current content and moves it back to draft, so it is an edit
-        // and only drafts are editable. Checked before any write: a rejected
-        // call must not insert a version row or touch the spec.
-        if (!SpecStatus.isEditable(spec.getStatus())) {
+        // Edit guard (spec-management §3.1 + G4 owner decision): creating a
+        // version overwrites the spec's current content, so it follows the
+        // edit rule — drafts are editable, and a published spec may start a
+        // new revision (the new snapshot moves it back to draft). Any other
+        // state (approved, in_review, archived, rejected) stays closed.
+        // Checked before any write: a rejected call must not insert a version
+        // row or touch the spec.
+        boolean draftEdit = SpecStatus.isEditable(spec.getStatus());
+        boolean publishedRevision = SpecStatus.PUBLISHED.equals(spec.getStatus());
+        if (!draftEdit && !publishedRevision) {
             throw new BaseException(ResultCode.FORBIDDEN,
-                    "Spec " + specId + " is not editable in status " + spec.getStatus());
+                    "Spec " + specId + " cannot create a new version in status " + spec.getStatus());
         }
 
         // A version number is unique per spec (UNIQUE(spec_id, version)).

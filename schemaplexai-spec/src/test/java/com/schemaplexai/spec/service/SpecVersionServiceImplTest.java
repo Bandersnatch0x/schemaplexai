@@ -208,22 +208,25 @@ class SpecVersionServiceImplTest {
     }
 
     @Test
-    void createVersion_publishedSpec_throwsForbiddenWithoutWrites() {
+    void createVersion_publishedSpec_startsNewRevisionAndMovesBackToDraft() {
+        // G4 owner decision: a published spec may start a new revision; the
+        // new snapshot moves the working document back to draft.
         SfSpec spec = new SfSpec();
         spec.setId(1L);
         spec.setStatus("published");
         spec.setContent("published content");
         when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specVersionMapper.insert(any())).thenReturn(1);
+        when(specMapper.updateById(spec)).thenReturn(1);
 
-        assertThatThrownBy(() -> specVersionService.createVersion(1L, "2", "tampered", "edit"))
-                .isInstanceOf(BaseException.class)
-                .extracting("code")
-                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+        SfSpecVersion result = specVersionService.createVersion(1L, "2", "revised content", "new revision");
 
-        assertThat(spec.getContent()).isEqualTo("published content");
-        assertThat(spec.getStatus()).isEqualTo("published");
-        verify(specVersionMapper, never()).insert(any());
-        verify(specMapper, never()).updateById(any());
+        assertThat(result.getVersion()).isEqualTo(2);
+        assertThat(result.getContent()).isEqualTo("revised content");
+        assertThat(spec.getContent()).isEqualTo("revised content");
+        assertThat(spec.getStatus()).isEqualTo("draft");
+        verify(specVersionMapper).insert(any());
+        verify(specMapper).updateById(spec);
     }
 
     @Test
