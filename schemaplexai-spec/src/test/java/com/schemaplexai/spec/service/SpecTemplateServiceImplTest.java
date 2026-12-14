@@ -24,6 +24,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -89,6 +91,7 @@ class SpecTemplateServiceImplTest {
         existingSpec.setTitle("Old Title");
         existingSpec.setStatus("draft");
         when(specMapper.selectById(2L)).thenReturn(existingSpec);
+        when(specMapper.updateById(existingSpec)).thenReturn(1);
 
         SfSpec result = specTemplateService.applyTemplate(1L, 2L, "New Title", "type");
 
@@ -96,6 +99,28 @@ class SpecTemplateServiceImplTest {
         assertThat(result.getUpdatedAt()).isNotNull();
         verify(specMapper).updateById(existingSpec);
         verify(specMapper, never()).insert(any(SfSpec.class));
+        verify(changeTracker).recordUpdate(any(SfSpec.class), eq(existingSpec), isNull());
+    }
+
+    @Test
+    void applyTemplate_withSpecId_zeroRowUpdate_throwsConflictWithoutAudit() {
+        SfSpecTemplate template = new SfSpecTemplate();
+        template.setId(1L);
+        template.setContent("template content");
+        when(specTemplateMapper.selectById(1L)).thenReturn(template);
+
+        SfSpec existingSpec = new SfSpec();
+        existingSpec.setId(2L);
+        existingSpec.setStatus("draft");
+        when(specMapper.selectById(2L)).thenReturn(existingSpec);
+        when(specMapper.updateById(existingSpec)).thenReturn(0); // concurrent writer won
+
+        assertThatThrownBy(() -> specTemplateService.applyTemplate(1L, 2L, "New Title", "type"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
+
+        verify(changeTracker, never()).recordUpdate(any(), any(), any());
     }
 
     @Test

@@ -58,9 +58,13 @@ public class SpecTemplateServiceImpl extends ServiceImpl<SfSpecTemplateMapper, S
             spec.setContent(template.getContent());
             spec.setUpdatedAt(LocalDateTime.now());
             int rows = specMapper.updateById(spec);
-            if (rows > 0) {
-                changeTracker.recordUpdate(before, spec, null);
+            if (rows == 0) {
+                // @Version guard matched nothing: a concurrent writer won.
+                // Returning the in-memory spec would silently drop the write.
+                throw new BaseException(ResultCode.CONFLICT,
+                        "Spec " + specId + " was modified concurrently; reload and retry");
             }
+            changeTracker.recordUpdate(before, spec, null);
             log.info("Applied template {} to spec {}", templateId, specId);
         } else {
             spec = new SfSpec();
