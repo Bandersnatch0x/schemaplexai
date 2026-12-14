@@ -95,27 +95,22 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         if (tenantId != null) {
             wrapper.eq(SfSpecVersion::getTenantId, tenantId);
         }
-        wrapper.orderByDesc(SfSpecVersion::getVersion);
+        // LIMIT 1: a spec may already have several version rows; without it
+        // MyBatis-Plus selectOne throws on multi-row results, which would make
+        // the second publish fail.
+        wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
         SfSpecVersion latest = specVersionMapper.selectOne(wrapper);
 
-        int nextVersionNumber = 1;
-        if (latest != null && latest.getVersion() != null) {
-            try {
-                nextVersionNumber = Integer.parseInt(latest.getVersion()) + 1;
-            } catch (NumberFormatException e) {
-                nextVersionNumber = 1;
-            }
-        }
-        String nextVersion = String.valueOf(nextVersionNumber);
+        int nextVersionNumber = latest == null || latest.getVersion() == null ? 1 : latest.getVersion() + 1;
 
         SfSpecVersion version = new SfSpecVersion();
         version.setSpecId(specId);
-        version.setVersion(nextVersion);
+        version.setVersion(nextVersionNumber);
         version.setContent(spec.getContent());
-        version.setChangeLog("Published version " + nextVersion);
+        version.setChangeLog("Published version " + nextVersionNumber);
         specVersionMapper.insert(version);
 
-        log.info("Published spec {} with version {}", specId, nextVersion);
+        log.info("Published spec {} with version {}", specId, nextVersionNumber);
         return version;
     }
 
@@ -142,7 +137,8 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         if (tenantId != null) {
             wrapper.eq(SfSpecVersion::getTenantId, tenantId);
         }
-        wrapper.orderByDesc(SfSpecVersion::getVersion);
+        // LIMIT 1: same multi-row guard as publishSpec.
+        wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
         SfSpecVersion latest = specVersionMapper.selectOne(wrapper);
         return Optional.ofNullable(latest);
     }
@@ -150,15 +146,16 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
     @Override
     public List<SfSpecVersion> compareVersions(Long specId, String versionA, String versionB) {
         validateSpecId(specId);
-        validateVersion(versionA, "versionA");
-        validateVersion(versionB, "versionB");
+        int parsedVersionA = parseVersion(versionA, "versionA");
+        int parsedVersionB = parseVersion(versionB, "versionB");
         String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecVersion::getSpecId, specId);
         if (tenantId != null) {
             wrapper.eq(SfSpecVersion::getTenantId, tenantId);
         }
-        wrapper.and(w -> w.eq(SfSpecVersion::getVersion, versionA).or().eq(SfSpecVersion::getVersion, versionB));
+        wrapper.and(w -> w.eq(SfSpecVersion::getVersion, parsedVersionA)
+                .or().eq(SfSpecVersion::getVersion, parsedVersionB));
         return specVersionMapper.selectList(wrapper);
     }
 
@@ -207,9 +204,25 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         }
     }
 
-    private void validateVersion(String version, String fieldName) {
+    /**
+     * Parse an HTTP string version into the INT column value. Non-numeric or
+     * non-positive input is a client error (PARAM_ERROR).
+     */
+    private int parseVersion(String version, String fieldName) {
         if (version == null || version.isBlank()) {
             throw new BaseException(ResultCode.PARAM_ERROR, fieldName + " is required");
         }
+        int parsed;
+        try {
+            parsed = Integer.parseInt(version.trim());
+        } catch (NumberFormatException e) {
+            throw new BaseException(ResultCode.PARAM_ERROR,
+                    fieldName + " must be a positive integer, got: " + version);
+        }
+        if (parsed < 1) {
+            throw new BaseException(ResultCode.PARAM_ERROR,
+                    fieldName + " must be a positive integer, got: " + version);
+        }
+        return parsed;
     }
 }

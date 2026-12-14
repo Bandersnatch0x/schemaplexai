@@ -126,7 +126,7 @@ class SpecVersionServiceImplTest {
 
     @Test
     void createVersion_nullSpecId_throwsParamErrorWithoutLookup() {
-        assertThatThrownBy(() -> specVersionService.createVersion(null, "v1", "content", "initial"))
+        assertThatThrownBy(() -> specVersionService.createVersion(null, "1", "content", "initial"))
                 .isInstanceOf(BaseException.class)
                 .extracting("code")
                 .isEqualTo(ResultCode.PARAM_ERROR.getCode());
@@ -161,10 +161,21 @@ class SpecVersionServiceImplTest {
     void createVersion_specNotFound_throwsSpecNotFound() {
         when(specMapper.selectById(1L)).thenReturn(null);
 
-        assertThatThrownBy(() -> specVersionService.createVersion(1L, "v1", "content", "initial"))
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "1", "content", "initial"))
                 .isInstanceOf(BaseException.class)
                 .extracting("code")
                 .isEqualTo(ResultCode.SPEC_NOT_FOUND.getCode());
+    }
+
+    @Test
+    void createVersion_nonNumericVersion_throwsParamErrorWithoutLookup() {
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "v1", "content", "initial"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.PARAM_ERROR.getCode());
+
+        verify(specMapper, never()).selectById(any());
+        verify(specVersionMapper, never()).insert(any());
     }
 
     @Test
@@ -175,10 +186,10 @@ class SpecVersionServiceImplTest {
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specVersionMapper.insert(any())).thenReturn(1);
 
-        SfSpecVersion result = specVersionService.createVersion(1L, "v1", "new content", "first version");
+        SfSpecVersion result = specVersionService.createVersion(1L, "7", "new content", "first version");
 
         assertThat(result.getSpecId()).isEqualTo(1L);
-        assertThat(result.getVersion()).isEqualTo("v1");
+        assertThat(result.getVersion()).isEqualTo(7);
         assertThat(result.getContent()).isEqualTo("new content");
         assertThat(result.getChangeLog()).isEqualTo("first version");
         assertThat(spec.getContent()).isEqualTo("new content");

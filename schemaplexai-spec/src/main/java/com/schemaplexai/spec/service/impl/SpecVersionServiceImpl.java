@@ -54,9 +54,7 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
         if (specId == null) {
             throw new BaseException(ResultCode.PARAM_ERROR, "specId is required");
         }
-        if (version == null || version.isBlank()) {
-            throw new BaseException(ResultCode.PARAM_ERROR, "version is required");
-        }
+        int versionNumber = parseVersionNumber(version);
         SfSpec spec = specMapper.selectById(specId);
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND, "Spec not found: " + specId);
@@ -64,7 +62,7 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
 
         SfSpecVersion specVersion = new SfSpecVersion();
         specVersion.setSpecId(specId);
-        specVersion.setVersion(version);
+        specVersion.setVersion(versionNumber);
         specVersion.setContent(content);
         specVersion.setChangeLog(changeLog);
         baseMapper.insert(specVersion);
@@ -75,8 +73,31 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
         spec.setStatus("draft");
         specMapper.updateById(spec);
 
-        log.info("Created version {} for spec {}", version, specId);
+        log.info("Created version {} for spec {}", versionNumber, specId);
         return specVersion;
+    }
+
+    /**
+     * Parse the HTTP string version into the INT column value. Non-numeric or
+     * non-positive input is a client error; it must never be silently mapped
+     * onto a default version number.
+     */
+    private int parseVersionNumber(String version) {
+        if (version == null || version.isBlank()) {
+            throw new BaseException(ResultCode.PARAM_ERROR, "version is required");
+        }
+        int parsed;
+        try {
+            parsed = Integer.parseInt(version.trim());
+        } catch (NumberFormatException e) {
+            throw new BaseException(ResultCode.PARAM_ERROR,
+                    "version must be a positive integer, got: " + version);
+        }
+        if (parsed < 1) {
+            throw new BaseException(ResultCode.PARAM_ERROR,
+                    "version must be a positive integer, got: " + version);
+        }
+        return parsed;
     }
 
     @Override

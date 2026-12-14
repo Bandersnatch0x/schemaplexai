@@ -1,5 +1,8 @@
 package com.schemaplexai.spec.service;
 
+import com.baomidou.mybatisplus.core.conditions.SharedString;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -232,7 +236,7 @@ class SpecServiceImplTest {
 
         SfSpecVersion result = specService.publishSpec(1L);
 
-        assertThat(result.getVersion()).isEqualTo("1");
+        assertThat(result.getVersion()).isEqualTo(1);
         assertThat(result.getSpecId()).isEqualTo(1L);
         assertThat(result.getContent()).isEqualTo("spec content");
         verify(specMapper).updateById(spec);
@@ -247,28 +251,31 @@ class SpecServiceImplTest {
         when(specMapper.selectById(1L)).thenReturn(spec);
 
         SfSpecVersion latest = new SfSpecVersion();
-        latest.setVersion("5");
+        latest.setVersion(5);
         when(specVersionMapper.selectOne(any())).thenReturn(latest);
 
         SfSpecVersion result = specService.publishSpec(1L);
 
-        assertThat(result.getVersion()).isEqualTo("6");
+        assertThat(result.getVersion()).isEqualTo(6);
     }
 
     @Test
-    void publishSpec_withNonNumericVersion_defaultsToOne() {
+    void publishSpec_multipleVersionRows_queriesLatestWithLimitOne() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
         spec.setContent("spec content");
         when(specMapper.selectById(1L)).thenReturn(spec);
 
         SfSpecVersion latest = new SfSpecVersion();
-        latest.setVersion("v1.0");
+        latest.setVersion(7);
         when(specVersionMapper.selectOne(any())).thenReturn(latest);
 
         SfSpecVersion result = specService.publishSpec(1L);
 
-        assertThat(result.getVersion()).isEqualTo("1");
+        assertThat(result.getVersion()).isEqualTo(8);
+        ArgumentCaptor<LambdaQueryWrapper<SfSpecVersion>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(specVersionMapper).selectOne(captor.capture());
+        assertThat(lastSqlOf(captor.getValue())).contains("LIMIT 1");
     }
 
     @Test
@@ -361,21 +368,35 @@ class SpecServiceImplTest {
     @Test
     void getLatestVersion_found_returnsVersion() {
         SfSpecVersion version = new SfSpecVersion();
-        version.setVersion("3");
+        version.setVersion(3);
         version.setSpecId(1L);
         when(specVersionMapper.selectOne(any())).thenReturn(version);
 
         Optional<SfSpecVersion> result = specService.getLatestVersion(1L);
 
         assertThat(result).isPresent();
-        assertThat(result.get().getVersion()).isEqualTo("3");
+        assertThat(result.get().getVersion()).isEqualTo(3);
+    }
+
+    @Test
+    void getLatestVersion_multipleVersionRows_queriesLatestWithLimitOne() {
+        SfSpecVersion latest = new SfSpecVersion();
+        latest.setVersion(7);
+        when(specVersionMapper.selectOne(any())).thenReturn(latest);
+
+        Optional<SfSpecVersion> result = specService.getLatestVersion(1L);
+
+        assertThat(result).containsSame(latest);
+        ArgumentCaptor<LambdaQueryWrapper<SfSpecVersion>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(specVersionMapper).selectOne(captor.capture());
+        assertThat(lastSqlOf(captor.getValue())).contains("LIMIT 1");
     }
 
     @Test
     void getLatestVersion_withTenantId_includesTenantFilter() {
         TenantContextHolder.setTenantId("tenant-1");
         SfSpecVersion version = new SfSpecVersion();
-        version.setVersion("2");
+        version.setVersion(2);
         when(specVersionMapper.selectOne(any())).thenReturn(version);
 
         Optional<SfSpecVersion> result = specService.getLatestVersion(1L);
@@ -420,14 +441,24 @@ class SpecServiceImplTest {
     @Test
     void compareVersions_returnsMatchingVersions() {
         SfSpecVersion v1 = new SfSpecVersion();
-        v1.setVersion("1");
+        v1.setVersion(1);
         SfSpecVersion v2 = new SfSpecVersion();
-        v2.setVersion("2");
+        v2.setVersion(2);
         when(specVersionMapper.selectList(any())).thenReturn(List.of(v1, v2));
 
         List<SfSpecVersion> result = specService.compareVersions(1L, "1", "2");
 
         assertThat(result).hasSize(2);
+    }
+
+    @Test
+    void compareVersions_nonNumericVersion_throwsParamErrorWithoutLookup() {
+        assertThatThrownBy(() -> specService.compareVersions(1L, "v1", "2"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.PARAM_ERROR.getCode());
+
+        verify(specVersionMapper, never()).selectList(any());
     }
 
     @Test
@@ -501,5 +532,14 @@ class SpecServiceImplTest {
         assertThat(result.getStatus()).isEqualTo("draft");
         assertThat(result.getContent()).isEqualTo("template content");
         verify(specMapper).insert(any(SfSpec.class));
+    }
+
+    /**
+     * MyBatis-Plus exposes the trailing SQL only through the protected
+     * {@code lastSql} field, so the LIMIT 1 guard is asserted via reflection.
+     */
+    private static String lastSqlOf(Wrapper<SfSpecVersion> wrapper) {
+        SharedString lastSql = (SharedString) ReflectionTestUtils.getField(wrapper, "lastSql");
+        return lastSql == null ? "" : lastSql.getStringValue();
     }
 }

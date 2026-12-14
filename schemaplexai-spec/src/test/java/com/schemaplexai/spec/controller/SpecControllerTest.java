@@ -46,7 +46,7 @@ class SpecControllerTest {
         version = new SfSpecVersion();
         version.setId(1L);
         version.setSpecId(1L);
-        version.setVersion("1.0.0");
+        version.setVersion(1);
         version.setContent("content");
     }
 
@@ -128,7 +128,7 @@ class SpecControllerTest {
         Result<SfSpecVersion> result = specController.publishSpec(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -148,7 +148,7 @@ class SpecControllerTest {
         Result<SfSpecVersion> result = specController.getLatestVersion(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -162,9 +162,9 @@ class SpecControllerTest {
 
     @Test
     void compareVersions_returnsList() {
-        when(specService.compareVersions(1L, "1.0.0", "1.1.0")).thenReturn(List.of(version));
+        when(specService.compareVersions(1L, "1", "2")).thenReturn(List.of(version));
 
-        Result<List<SfSpecVersion>> result = specController.compareVersions(1L, "1.0.0", "1.1.0");
+        Result<List<SfSpecVersion>> result = specController.compareVersions(1L, "1", "2");
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).hasSize(1);

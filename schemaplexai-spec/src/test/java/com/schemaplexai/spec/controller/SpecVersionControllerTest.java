@@ -39,7 +39,7 @@ class SpecVersionControllerTest {
         version = new SfSpecVersion();
         version.setId(1L);
         version.setSpecId(1L);
-        version.setVersion("1.0.0");
+        version.setVersion(1);
         version.setContent("content");
         version.setChangeLog("init");
     }
@@ -83,7 +83,7 @@ class SpecVersionControllerTest {
         Result<SfSpecVersion> result = specVersionController.get(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -133,11 +133,11 @@ class SpecVersionControllerTest {
 
     @Test
     void publish_returnsVersion() {
-        when(specVersionService.createVersion(1L, "1.0.0", "content", "init")).thenReturn(version);
+        when(specVersionService.createVersion(1L, "1", "content", "init")).thenReturn(version);
 
-        Result<SfSpecVersion> result = specVersionController.publish(1L, "1.0.0", "content", "init");
+        Result<SfSpecVersion> result = specVersionController.publish(1L, "1", "content", "init");
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 }

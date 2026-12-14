@@ -8,6 +8,11 @@ public interface SpecVersionService extends IService<SfSpecVersion> {
 
     SpecDiffResult diff(Long versionAId, Long versionBId);
 
+    /**
+     * Create a version snapshot. The version arrives as an HTTP string but is
+     * parsed and validated here: non-numeric or non-positive values are
+     * rejected with PARAM_ERROR (the column is INT).
+     */
     SfSpecVersion createVersion(Long specId, String version, String content, String changeLog);
 
     /**
