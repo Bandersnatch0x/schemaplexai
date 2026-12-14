@@ -53,12 +53,13 @@ class SpecReviewControllerTest {
 
     @Test
     void delete_returnsBoolean() {
-        when(specReviewService.removeById(1L)).thenReturn(true);
+        when(specReviewService.deleteReview(1L)).thenReturn(true);
 
         Result<Boolean> result = specReviewController.delete(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).isTrue();
+        verify(specReviewService).deleteReview(1L);
     }
 
     @Test

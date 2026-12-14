@@ -7,17 +7,21 @@ import com.schemaplexai.spec.entity.SfSpecReview;
 import com.schemaplexai.spec.mapper.SfSpecMapper;
 import com.schemaplexai.spec.mapper.SfSpecReviewMapper;
 import com.schemaplexai.spec.service.impl.SpecReviewServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
@@ -40,6 +44,11 @@ class SpecReviewServiceImplTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(specReviewService, "baseMapper", specReviewMapper);
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     // ------------------------------------------------------------------
@@ -282,5 +291,68 @@ class SpecReviewServiceImplTest {
         assertThat(result.getSpecId()).isEqualTo(1L);
         assertThat(result.getComment()).isEqualTo("LGTM");
         verify(specReviewMapper).insert(any());
+    }
+
+    // ------------------------------------------------------------------
+    // deleteReview (MA-5: effective decision protected, deletion audited)
+    // ------------------------------------------------------------------
+
+    @Test
+    void deleteReview_nullId_throwsParamErrorWithoutLookup() {
+        assertThatThrownBy(() -> specReviewService.deleteReview(null))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.PARAM_ERROR.getCode());
+
+        verify(specReviewMapper, never()).selectById(any());
+    }
+
+    @Test
+    void deleteReview_notFound_throwsNotFound() {
+        when(specReviewMapper.selectById(1L)).thenReturn(null);
+
+        assertThatThrownBy(() -> specReviewService.deleteReview(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.NOT_FOUND.getCode());
+    }
+
+    @Test
+    void deleteReview_nonEffectiveDecision_deletesAndWritesAudit() {
+        SfSpecReview target = review(1L, "REJECTED");
+        SfSpecReview effective = review(2L, "APPROVED");
+        when(specReviewMapper.selectById(1L)).thenReturn(target);
+        when(specReviewMapper.selectOne(any())).thenReturn(effective);
+        when(specReviewMapper.deleteById(1L)).thenReturn(1);
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("10", "n/a"));
+
+        assertThat(specReviewService.deleteReview(1L)).isTrue();
+
+        verify(specReviewMapper).deleteById(1L);
+        verify(changeTracker).recordReviewDeletion(1L, 1L, "REJECTED");
+    }
+
+    @Test
+    void deleteReview_effectiveDecision_throwsForbiddenWithoutWrites() {
+        SfSpecReview target = review(1L, "APPROVED");
+        when(specReviewMapper.selectById(1L)).thenReturn(target);
+        when(specReviewMapper.selectOne(any())).thenReturn(target);
+
+        assertThatThrownBy(() -> specReviewService.deleteReview(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        verify(specReviewMapper, never()).deleteById(anyLong());
+        verify(changeTracker, never()).recordReviewDeletion(any(), any(), any());
+    }
+
+    private static SfSpecReview review(Long id, String decision) {
+        SfSpecReview review = new SfSpecReview();
+        review.setId(id);
+        review.setSpecId(1L);
+        review.setReviewerId(10L);
+        review.setStatus(decision);
+        return review;
     }
 }

@@ -84,6 +84,17 @@ public class SpecChangeTracker {
     }
 
     /**
+     * Record the deletion of a review decision. The audit row carries the
+     * review id in {@code field_name} ({@code review:<id>}), the spec id, the
+     * deleted decision value in {@code old_value} and the deleter in
+     * {@code changed_by}; the schema has no dedicated review-id column.
+     */
+    public void recordReviewDeletion(Long specId, Long reviewId, String decision) {
+        insert(specId, null, CHANGE_DELETE, "review:" + reviewId, decision, null,
+                currentUserId(), LocalDateTime.now());
+    }
+
+    /**
      * Audit trail of a single spec, oldest change first. Tenant scoping is
      * left to the MyBatis-Plus tenant-line interceptor: a hand-written
      * tenant_id condition duplicates it and binds a String against BIGINT.

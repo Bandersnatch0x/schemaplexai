@@ -33,11 +33,11 @@ public class SpecReviewController {
 
     private final SpecReviewService specReviewService;
 
-    @Operation(summary = "删除规格评审")
+    @Operation(summary = "删除规格评审（当前生效决策不可删除；删除写入审计）")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('spec:review')")
     public Result<Boolean> delete(@PathVariable Long id) {
-        return Result.success(specReviewService.removeById(id));
+        return Result.success(specReviewService.deleteReview(id));
     }
 
     @Operation(summary = "获取规格评审详情")

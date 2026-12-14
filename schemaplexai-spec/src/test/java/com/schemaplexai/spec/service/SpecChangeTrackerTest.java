@@ -216,6 +216,27 @@ class SpecChangeTrackerTest {
     }
 
     // ------------------------------------------------------------------
+    // recordReviewDeletion (MA-5)
+    // ------------------------------------------------------------------
+
+    @Test
+    void recordReviewDeletion_writesReviewIdDecisionAndDeleter() {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("10", "n/a"));
+
+        tracker.recordReviewDeletion(1L, 5L, "REJECTED");
+
+        ArgumentCaptor<SfSpecChange> captor = ArgumentCaptor.forClass(SfSpecChange.class);
+        verify(changeMapper).insert(captor.capture());
+        SfSpecChange change = captor.getValue();
+        assertThat(change.getSpecId()).isEqualTo(1L);
+        assertThat(change.getChangeType()).isEqualTo(SpecChangeTracker.CHANGE_DELETE);
+        assertThat(change.getFieldName()).isEqualTo("review:5");
+        assertThat(change.getOldValue()).isEqualTo("REJECTED");
+        assertThat(change.getNewValue()).isNull();
+        assertThat(change.getChangedBy()).isEqualTo(10L);
+    }
+
+    // ------------------------------------------------------------------
     // listBySpec
     // ------------------------------------------------------------------
 

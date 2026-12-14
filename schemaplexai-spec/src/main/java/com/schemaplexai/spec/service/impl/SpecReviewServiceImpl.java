@@ -1,5 +1,6 @@
 package com.schemaplexai.spec.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
@@ -94,5 +95,45 @@ public class SpecReviewServiceImpl extends ServiceImpl<SfSpecReviewMapper, SfSpe
 
         log.info("Review submitted for spec {} by reviewer {} with decision {}", specId, reviewerId, decision);
         return review;
+    }
+
+    @Override
+    public boolean deleteReview(Long reviewId) {
+        if (reviewId == null) {
+            throw new BaseException(ResultCode.PARAM_ERROR, "reviewId is required");
+        }
+        SfSpecReview review = baseMapper.selectById(reviewId);
+        if (review == null) {
+            throw new BaseException(ResultCode.NOT_FOUND, "Review not found: " + reviewId);
+        }
+        if (isEffectiveDecision(review)) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    "Review " + reviewId + " is the current effective decision for spec "
+                            + review.getSpecId()
+                            + " and cannot be deleted; submit a new review decision instead");
+        }
+        int rows = baseMapper.deleteById(reviewId);
+        if (rows == 0) {
+            throw new BaseException(ResultCode.CONFLICT,
+                    "Review " + reviewId + " was modified concurrently; reload and retry");
+        }
+        changeTracker.recordReviewDeletion(review.getSpecId(), reviewId, review.getStatus());
+        log.info("Deleted review {} of spec {}", reviewId, review.getSpecId());
+        return true;
+    }
+
+    /**
+     * The current effective decision is the latest (non-deleted) review row of
+     * the spec. Deleting it would erase the evidence behind the spec's state
+     * while leaving the state in place.
+     */
+    private boolean isEffectiveDecision(SfSpecReview review) {
+        LambdaQueryWrapper<SfSpecReview> latest = new LambdaQueryWrapper<>();
+        latest.eq(SfSpecReview::getSpecId, review.getSpecId())
+                .orderByDesc(SfSpecReview::getCreatedAt)
+                .orderByDesc(SfSpecReview::getId)
+                .last("LIMIT 1");
+        SfSpecReview effective = baseMapper.selectOne(latest);
+        return effective != null && review.getId().equals(effective.getId());
     }
 }
