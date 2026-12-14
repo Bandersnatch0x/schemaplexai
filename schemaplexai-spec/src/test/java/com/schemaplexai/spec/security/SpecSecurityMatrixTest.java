@@ -1,12 +1,16 @@
 package com.schemaplexai.spec.security;
 
 import com.schemaplexai.spec.controller.SpecController;
+import com.schemaplexai.spec.controller.SpecReviewController;
+import com.schemaplexai.spec.controller.SpecSteeringController;
+import com.schemaplexai.spec.controller.SpecTemplateController;
 import com.schemaplexai.spec.controller.SpecVersionController;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,6 +71,42 @@ class SpecSecurityMatrixTest {
         assertThat(preAuthorizeOn(SpecVersionController.class, "create"))
                 .isEqualTo("hasAuthority('spec:write')");
         assertThat(preAuthorizeOn(SpecVersionController.class, "publish"))
+                .isEqualTo("hasAuthority('spec:write')");
+    }
+
+    @Test
+    void review_writesRequireReviewAuthorityAndRawWritesAreGone() {
+        assertThat(preAuthorizeOn(SpecReviewController.class, "submitReview"))
+                .isEqualTo("hasAuthority('spec:review')");
+        assertThat(preAuthorizeOn(SpecReviewController.class, "delete"))
+                .isEqualTo("hasAuthority('spec:review')");
+        assertThat(Arrays.stream(SpecReviewController.class.getDeclaredMethods())
+                .map(Method::getName))
+                .as("raw create/update bypassed the review state machine")
+                .doesNotContain("create", "update");
+    }
+
+    @Test
+    void steering_writesRequireEditorAuthority() {
+        assertThat(preAuthorizeOn(SpecSteeringController.class, "create"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecSteeringController.class, "update"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecSteeringController.class, "delete"))
+                .isEqualTo("hasAuthority('spec:write')");
+    }
+
+    @Test
+    void template_writesRequireEditorAuthority() {
+        assertThat(preAuthorizeOn(SpecTemplateController.class, "create"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecTemplateController.class, "update"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecTemplateController.class, "delete"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecTemplateController.class, "applyTemplate"))
+                .isEqualTo("hasAuthority('spec:write')");
+        assertThat(preAuthorizeOn(SpecTemplateController.class, "cloneTemplate"))
                 .isEqualTo("hasAuthority('spec:write')");
     }
 
