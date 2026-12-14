@@ -25,4 +25,12 @@ public final class SpecStatus {
     public static boolean isEditable(String status) {
         return DRAFT.equals(status);
     }
+
+    /**
+     * Only drafts and in-review specs may receive a review decision; any
+     * later state (approved, published, archived) is not reviewable again.
+     */
+    public static boolean isReviewable(String status) {
+        return DRAFT.equals(status) || IN_REVIEW.equals(status);
+    }
 }
