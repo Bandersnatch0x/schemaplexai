@@ -71,6 +71,7 @@ class SpecVersionTypeTest {
     void createVersion_numeric_storesIntegerVersion() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
+        spec.setStatus("draft");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specVersionMapper.insert(any())).thenReturn(1);
 

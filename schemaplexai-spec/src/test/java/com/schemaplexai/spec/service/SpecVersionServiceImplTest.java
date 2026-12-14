@@ -198,6 +198,44 @@ class SpecVersionServiceImplTest {
         verify(specVersionMapper).insert(any());
     }
 
+    @Test
+    void createVersion_publishedSpec_throwsForbiddenWithoutWrites() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("published");
+        spec.setContent("published content");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "2", "tampered", "edit"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        assertThat(spec.getContent()).isEqualTo("published content");
+        assertThat(spec.getStatus()).isEqualTo("published");
+        verify(specVersionMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void createVersion_archivedSpec_throwsForbiddenWithoutWrites() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("archived");
+        spec.setContent("archived content");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "2", "tampered", "edit"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        assertThat(spec.getContent()).isEqualTo("archived content");
+        assertThat(spec.getStatus()).isEqualTo("archived");
+        verify(specVersionMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
     // ------------------------------------------------------------------
     // updateVersion (immutability)
     // ------------------------------------------------------------------

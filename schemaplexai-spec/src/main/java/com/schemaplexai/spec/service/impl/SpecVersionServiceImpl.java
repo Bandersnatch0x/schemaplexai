@@ -3,6 +3,7 @@ package com.schemaplexai.spec.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
+import com.schemaplexai.spec.domain.SpecStatus;
 import com.schemaplexai.spec.dto.DiffHunk;
 import com.schemaplexai.spec.dto.SpecDiffResult;
 import com.schemaplexai.spec.entity.SfSpec;
@@ -58,6 +59,14 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
         SfSpec spec = specMapper.selectById(specId);
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND, "Spec not found: " + specId);
+        }
+        // Edit guard (spec-management §3.1): creating a version overwrites the
+        // spec's current content and moves it back to draft, so it is an edit
+        // and only drafts are editable. Checked before any write: a rejected
+        // call must not insert a version row or touch the spec.
+        if (!SpecStatus.isEditable(spec.getStatus())) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    "Spec " + specId + " is not editable in status " + spec.getStatus());
         }
 
         SfSpecVersion specVersion = new SfSpecVersion();
