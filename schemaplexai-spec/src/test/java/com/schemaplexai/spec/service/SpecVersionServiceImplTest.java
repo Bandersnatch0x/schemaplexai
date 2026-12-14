@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -234,6 +235,43 @@ class SpecVersionServiceImplTest {
         assertThat(spec.getContent()).isEqualTo("archived content");
         assertThat(spec.getStatus()).isEqualTo("archived");
         verify(specVersionMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void createVersion_duplicateVersion_throwsConflictWithoutSecondInsert() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        spec.setContent("current content");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specVersionMapper.selectCount(any())).thenReturn(1L);
+
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "2", "tampered", "duplicate"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
+
+        assertThat(spec.getContent()).isEqualTo("current content");
+        assertThat(spec.getStatus()).isEqualTo("draft");
+        verify(specVersionMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void createVersion_duplicateKeyOnConcurrentInsert_throwsConflict() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specVersionMapper.selectCount(any())).thenReturn(0L);
+        when(specVersionMapper.insert(any())).thenThrow(new DuplicateKeyException("dup"));
+
+        assertThatThrownBy(() -> specVersionService.createVersion(1L, "2", "content", "log"))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
+
         verify(specMapper, never()).updateById(any());
     }
 

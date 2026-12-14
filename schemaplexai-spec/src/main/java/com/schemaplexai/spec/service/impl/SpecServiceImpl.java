@@ -15,6 +15,7 @@ import com.schemaplexai.spec.mapper.SfSpecVersionMapper;
 import com.schemaplexai.spec.service.SpecService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -124,7 +125,15 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         version.setVersion(nextVersionNumber);
         version.setContent(spec.getContent());
         version.setChangeLog("Published version " + nextVersionNumber);
-        specVersionMapper.insert(version);
+        try {
+            specVersionMapper.insert(version);
+        } catch (DuplicateKeyException e) {
+            // Lost a concurrent publish to the UNIQUE(spec_id, version) guard:
+            // surface a business CONFLICT instead of a 500. The transaction
+            // rollback also reverts the status change above.
+            throw new BaseException(ResultCode.CONFLICT,
+                    "Version " + nextVersionNumber + " was created concurrently for spec " + specId);
+        }
 
         log.info("Published spec {} with version {}", specId, nextVersionNumber);
         return version;

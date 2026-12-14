@@ -1,5 +1,6 @@
 package com.schemaplexai.spec.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
@@ -14,6 +15,7 @@ import com.schemaplexai.spec.service.SpecVersionService;
 import com.schemaplexai.spec.util.SpecDiffUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,12 +71,28 @@ public class SpecVersionServiceImpl extends ServiceImpl<SfSpecVersionMapper, SfS
                     "Spec " + specId + " is not editable in status " + spec.getStatus());
         }
 
+        // A version number is unique per spec (UNIQUE(spec_id, version)).
+        // A duplicate is a client-visible CONFLICT, never a silent overwrite.
+        LambdaQueryWrapper<SfSpecVersion> duplicate = new LambdaQueryWrapper<>();
+        duplicate.eq(SfSpecVersion::getSpecId, specId)
+                .eq(SfSpecVersion::getVersion, versionNumber);
+        if (baseMapper.selectCount(duplicate) > 0) {
+            throw new BaseException(ResultCode.CONFLICT,
+                    "Version " + versionNumber + " already exists for spec " + specId);
+        }
+
         SfSpecVersion specVersion = new SfSpecVersion();
         specVersion.setSpecId(specId);
         specVersion.setVersion(versionNumber);
         specVersion.setContent(content);
         specVersion.setChangeLog(changeLog);
-        baseMapper.insert(specVersion);
+        try {
+            baseMapper.insert(specVersion);
+        } catch (DuplicateKeyException e) {
+            // Lost the race between the check above and the insert.
+            throw new BaseException(ResultCode.CONFLICT,
+                    "Version " + versionNumber + " already exists for spec " + specId);
+        }
 
         // Update spec content and status: a new version means the spec's
         // current content diverges from any published snapshot -> draft.

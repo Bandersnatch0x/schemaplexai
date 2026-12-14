@@ -164,7 +164,8 @@ CREATE TABLE sf_spec_version (
     updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by      BIGINT,
     updated_by      BIGINT,
-    deleted         INT NOT NULL DEFAULT 0
+    deleted         INT NOT NULL DEFAULT 0,
+    CONSTRAINT uk_spec_version_spec_version UNIQUE (spec_id, version)
 );
 
 CREATE TABLE sf_spec_template (

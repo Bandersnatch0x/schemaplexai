@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
@@ -346,6 +347,25 @@ class SpecServiceImplTest {
 
         assertThat(spec.getStatus()).isEqualTo("published");
         assertThat(spec.getUpdatedAt()).isNotNull();
+    }
+
+    @Test
+    void publishSpec_duplicateVersionOnConcurrentInsert_throwsConflict() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setContent("content");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specMapper.updateById(spec)).thenReturn(1);
+
+        SfSpecVersion latest = new SfSpecVersion();
+        latest.setVersion(5);
+        when(specVersionMapper.selectOne(any())).thenReturn(latest);
+        when(specVersionMapper.insert(any())).thenThrow(new DuplicateKeyException("dup"));
+
+        assertThatThrownBy(() -> specService.publishSpec(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
     }
 
     @Test
