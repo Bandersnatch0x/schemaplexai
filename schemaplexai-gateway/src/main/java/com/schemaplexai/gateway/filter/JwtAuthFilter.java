@@ -42,6 +42,9 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
+    @Value(CommonConstants.GATEWAY_TRUST_TOKEN_PLACEHOLDER)
+    private String gatewayTrustToken;
+
     @PostConstruct
     public void validateJwtSecret() {
         if (!StringUtils.hasText(jwtSecret) || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
@@ -70,6 +73,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                     .headers(h -> {
                         h.remove(CommonConstants.HEADER_TENANT_ID);
                         h.remove(CommonConstants.HEADER_USER_ID);
+                        h.remove(CommonConstants.HEADER_GATEWAY_TRUST_TOKEN);
                     })
                     .build();
             return chain.filter(exchange.mutate().request(stripped).build());
@@ -91,12 +95,16 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                     .headers(h -> {
                         h.remove(CommonConstants.HEADER_TENANT_ID);
                         h.remove(CommonConstants.HEADER_USER_ID);
+                        h.remove(CommonConstants.HEADER_GATEWAY_TRUST_TOKEN);
                     })
                     .header(CommonConstants.HEADER_AUTHORIZATION, CommonConstants.TOKEN_PREFIX + token)
                     .header(CommonConstants.HEADER_USER_ID, userId);
 
             if (StringUtils.hasText(tenantId)) {
                 builder.header(CommonConstants.HEADER_TENANT_ID, tenantId);
+            }
+            if (StringUtils.hasText(gatewayTrustToken) && path.startsWith("/integration/")) {
+                builder.header(CommonConstants.HEADER_GATEWAY_TRUST_TOKEN, gatewayTrustToken);
             }
 
             ServerHttpRequest mutatedRequest = builder.build();

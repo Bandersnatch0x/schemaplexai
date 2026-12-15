@@ -15,6 +15,12 @@ public final class CommonConstants {
     public static final String HEADER_AUTHORIZATION = "Authorization";
     public static final String TOKEN_PREFIX = "Bearer ";
 
+    // Gateway trust marker: gateway injects this shared-secret header after
+    // authenticating the caller; downstream services reject tenant headers
+    // unless the marker matches the configured token.
+    public static final String HEADER_GATEWAY_TRUST_TOKEN = "X-Gateway-Trust-Token";
+    public static final String GATEWAY_TRUST_TOKEN_PLACEHOLDER = "${integration.gateway.trust-token:}";
+
     // Redis Keys — DEPRECATED: use TenantRedisKeyResolver instead.
     // These are kept only for reference; new code MUST use TenantRedisKeyResolver.
     /** @deprecated Use {@link com.schemaplexai.common.redis.TenantRedisKeyResolver#chatMemory} */

@@ -100,3 +100,8 @@ management:
     tracing:
       endpoint: http://jaeger:4318/v1/traces
       enabled: true
+
+integration:
+  gateway:
+    # Shared secret forwarded to integration as X-Gateway-Trust-Token.
+    trust-token: ${INTEGRATION_GATEWAY_TRUST_TOKEN:}

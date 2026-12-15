@@ -10,3 +10,9 @@ management:
     tracing:
       endpoint: http://jaeger:4318/v1/traces
       enabled: true
+
+integration:
+  gateway:
+    # Shared secret injected by the gateway as X-Gateway-Trust-Token.
+    # Empty (default) rejects every request carrying X-Tenant-Id.
+    trust-token: ${INTEGRATION_GATEWAY_TRUST_TOKEN:}
