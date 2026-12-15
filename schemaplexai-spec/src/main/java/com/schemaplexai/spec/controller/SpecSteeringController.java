@@ -5,6 +5,7 @@ import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpecSteering;
+import com.schemaplexai.spec.security.SpecAuthorities;
 import com.schemaplexai.spec.service.SpecSteeringService;
 import com.schemaplexai.spec.util.SpecServerFields;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,7 +27,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "创建导向规则")
     @PostMapping
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Long> create(@RequestBody SfSpecSteering steering) {
         SpecServerFields.clearForCreate(steering);
         specSteeringService.save(steering);
@@ -35,7 +36,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "更新导向规则")
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecSteering steering) {
         steering.setId(id);
         SpecServerFields.clearForUpdate(steering);
@@ -44,7 +45,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "删除导向规则")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specSteeringService.removeById(id));
     }
@@ -95,7 +96,7 @@ public class SpecSteeringController {
 
     @Operation(summary = "渲染 System Prompt 注入片段（Agent 执行时注入，见 spec-management §5）")
     @GetMapping("/{id}/prompt-fragment")
-    @PreAuthorize("hasAuthority('spec:review')")
+    @PreAuthorize(SpecAuthorities.HAS_REVIEW)
     public Result<String> buildPromptFragment(@PathVariable Long id) {
         return Result.success(specSteeringService.buildPromptFragment(id));
     }

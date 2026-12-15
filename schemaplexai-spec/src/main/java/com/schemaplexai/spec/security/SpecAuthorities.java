@@ -29,6 +29,24 @@ public final class SpecAuthorities {
     /** Delete (and archive) specs and version snapshots. */
     public static final String DELETE = "spec:delete";
 
+    private static final String HAS_AUTHORITY_PREFIX = "hasAuthority('";
+    private static final String HAS_AUTHORITY_SUFFIX = "')";
+
+    /** Compile-time constant SpEL expression for {@link #WRITE} in {@code @PreAuthorize}. */
+    public static final String HAS_WRITE = HAS_AUTHORITY_PREFIX + WRITE + HAS_AUTHORITY_SUFFIX;
+
+    /** Compile-time constant SpEL expression for {@link #REVIEW} in {@code @PreAuthorize}. */
+    public static final String HAS_REVIEW = HAS_AUTHORITY_PREFIX + REVIEW + HAS_AUTHORITY_SUFFIX;
+
+    /** Compile-time constant SpEL expression for {@link #PUBLISH} in {@code @PreAuthorize}. */
+    public static final String HAS_PUBLISH = HAS_AUTHORITY_PREFIX + PUBLISH + HAS_AUTHORITY_SUFFIX;
+
+    /** Compile-time constant SpEL expression for {@link #ROLLBACK} in {@code @PreAuthorize}. */
+    public static final String HAS_ROLLBACK = HAS_AUTHORITY_PREFIX + ROLLBACK + HAS_AUTHORITY_SUFFIX;
+
+    /** Compile-time constant SpEL expression for {@link #DELETE} in {@code @PreAuthorize}. */
+    public static final String HAS_DELETE = HAS_AUTHORITY_PREFIX + DELETE + HAS_AUTHORITY_SUFFIX;
+
     private SpecAuthorities() {
     }
 }

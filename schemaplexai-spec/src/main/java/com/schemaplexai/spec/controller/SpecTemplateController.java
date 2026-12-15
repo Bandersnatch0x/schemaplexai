@@ -6,6 +6,7 @@ import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
 import com.schemaplexai.spec.entity.SfSpecTemplate;
+import com.schemaplexai.spec.security.SpecAuthorities;
 import com.schemaplexai.spec.service.SpecTemplateService;
 import com.schemaplexai.spec.util.SpecServerFields;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,7 +28,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "创建规格模板")
     @PostMapping
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Long> create(@RequestBody SfSpecTemplate template) {
         SpecServerFields.clearForCreate(template);
         specTemplateService.save(template);
@@ -36,7 +37,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "更新规格模板")
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecTemplate template) {
         template.setId(id);
         SpecServerFields.clearForUpdate(template);
@@ -45,7 +46,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "删除规格模板")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specTemplateService.removeById(id));
     }
@@ -70,7 +71,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "应用规格模板")
     @PostMapping("/{id}/apply")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<SfSpec> applyTemplate(@PathVariable Long id,
                                          @RequestParam(required = false) Long specId,
                                          @RequestParam String title,
@@ -93,7 +94,7 @@ public class SpecTemplateController {
 
     @Operation(summary = "克隆规格模板")
     @PostMapping("/{id}/clone")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<SfSpecTemplate> cloneTemplate(@PathVariable Long id, @RequestParam String newName) {
         return Result.success(specTemplateService.cloneTemplate(id, newName));
     }

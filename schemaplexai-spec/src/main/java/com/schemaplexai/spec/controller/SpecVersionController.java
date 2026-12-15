@@ -6,6 +6,7 @@ import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.dto.SpecDiffResult;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.security.SpecAuthorities;
 import com.schemaplexai.spec.service.SpecVersionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,7 +24,7 @@ public class SpecVersionController {
 
     @Operation(summary = "创建规格版本（draft/published 可创建；published 创建后回到 draft，其余状态 FORBIDDEN）")
     @PostMapping
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Long> create(@RequestBody SfSpecVersion version) {
         // Route through createVersion: the raw save() skipped version validation
         // and never moved the owning spec back to draft.
@@ -35,14 +36,14 @@ public class SpecVersionController {
 
     @Operation(summary = "更新规格版本")
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpecVersion version) {
         return Result.success(specVersionService.updateVersion(id, version));
     }
 
     @Operation(summary = "删除规格版本（快照不可变，始终返回 403）")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:delete')")
+    @PreAuthorize(SpecAuthorities.HAS_DELETE)
     public Result<Boolean> delete(@PathVariable Long id) {
         // Version snapshots are immutable audit records: deletion conflicts
         // with the snapshot contract, so it is rejected with business code 403.
@@ -75,7 +76,7 @@ public class SpecVersionController {
 
     @Operation(summary = "创建并发布规格版本（同创建语义：draft/published 可创建）")
     @PostMapping("/publish")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<SfSpecVersion> publish(@RequestParam Long specId,
                                           @RequestParam String version,
                                           @RequestParam String content,

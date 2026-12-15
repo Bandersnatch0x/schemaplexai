@@ -7,6 +7,7 @@ import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
 import com.schemaplexai.spec.entity.SfSpecChange;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.security.SpecAuthorities;
 import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,21 +30,21 @@ public class SpecController {
 
     @Operation(summary = "创建需求规格")
     @PostMapping
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Long> create(@RequestBody SfSpec spec) {
         return Result.success(specService.createSpec(spec).getId());
     }
 
     @Operation(summary = "更新需求规格")
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SfSpec spec) {
         return Result.success(specService.updateSpec(id, spec));
     }
 
     @Operation(summary = "删除需求规格")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:delete')")
+    @PreAuthorize(SpecAuthorities.HAS_DELETE)
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specService.deleteSpec(id));
     }
@@ -68,28 +69,28 @@ public class SpecController {
 
     @Operation(summary = "发布需求规格（仅 approved 可发布；发布不可重复，非 approved 返回 FORBIDDEN）")
     @PostMapping("/{id}/publish")
-    @PreAuthorize("hasAuthority('spec:publish')")
+    @PreAuthorize(SpecAuthorities.HAS_PUBLISH)
     public Result<SfSpecVersion> publishSpec(@PathVariable Long id) {
         return Result.success(specService.publishSpec(id));
     }
 
     @Operation(summary = "归档需求规格")
     @PostMapping("/{id}/archive")
-    @PreAuthorize("hasAuthority('spec:delete')")
+    @PreAuthorize(SpecAuthorities.HAS_DELETE)
     public Result<Boolean> archiveSpec(@PathVariable Long id) {
         return Result.success(specService.archiveSpec(id));
     }
 
     @Operation(summary = "回滚到指定历史版本")
     @PostMapping("/{id}/rollback")
-    @PreAuthorize("hasAuthority('spec:rollback')")
+    @PreAuthorize(SpecAuthorities.HAS_ROLLBACK)
     public Result<SfSpec> rollbackSpec(@PathVariable Long id, @RequestParam Long versionId) {
         return Result.success(specService.rollbackSpec(id, versionId));
     }
 
     @Operation(summary = "查询需求规格变更审计（字段级，按 changed_at 升序）")
     @GetMapping("/{id}/changes")
-    @PreAuthorize("hasAuthority('spec:review')")
+    @PreAuthorize(SpecAuthorities.HAS_REVIEW)
     public Result<List<SfSpecChange>> getChanges(@PathVariable Long id) {
         return Result.success(specChangeTracker.listBySpec(id));
     }
@@ -111,7 +112,7 @@ public class SpecController {
 
     @Operation(summary = "从模板创建需求规格")
     @PostMapping("/from-template")
-    @PreAuthorize("hasAuthority('spec:write')")
+    @PreAuthorize(SpecAuthorities.HAS_WRITE)
     public Result<SfSpec> createFromTemplate(@RequestParam Long templateId,
                                               @RequestParam String title,
                                               @RequestParam String type) {

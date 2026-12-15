@@ -36,6 +36,9 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
     private final SfSpecTemplateMapper specTemplateMapper;
     private final SpecChangeTracker changeTracker;
 
+    private static final String SPEC_PREFIX = "Spec ";
+    private static final String CONCURRENT_RETRY_SUFFIX = " was modified concurrently; reload and retry";
+
     @Override
     public SfSpec createSpec(SfSpec spec) {
         if (spec == null) {
@@ -69,14 +72,14 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         // Edit guard (spec-management §3.1): only drafts are editable.
         if (!SpecStatus.isEditable(existing.getStatus())) {
             throw new BaseException(ResultCode.FORBIDDEN,
-                    "Spec " + id + " is not editable in status " + existing.getStatus());
+                    specMessage(id, " is not editable in status " + existing.getStatus()));
         }
         // Optimistic lock (spec-management §7): a client editing from an older
         // revision must not silently overwrite newer content.
         if (update.getVersion() != null && !update.getVersion().equals(existing.getVersion())) {
             throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + id + " was modified concurrently; expected version "
-                            + update.getVersion() + " but found " + existing.getVersion());
+                    specMessage(id, " was modified concurrently; expected version "
+                            + update.getVersion() + " but found " + existing.getVersion()));
         }
         // Change audit (spec-management §4.3): capture the pre-edit state so
         // the field-level diff can be recorded once the update succeeds.
@@ -95,8 +98,7 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         int rows = specMapper.updateById(existing);
         if (rows == 0) {
             // @Version WHERE-clause matched nothing: a concurrent writer won.
-            throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + id + " was modified concurrently; reload and retry");
+            throw concurrentModificationConflict(id);
         }
         changeTracker.recordUpdate(before, existing, null);
         return true;
@@ -115,8 +117,8 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         // published, which would bypass the review workflow.
         if (!SpecStatus.APPROVED.equals(spec.getStatus())) {
             throw new BaseException(ResultCode.FORBIDDEN,
-                    "Spec " + specId + " cannot be published from status '"
-                            + spec.getStatus() + "'; it must be approved first");
+                    specMessage(specId, " cannot be published from status '"
+                            + spec.getStatus() + "'; it must be approved first"));
         }
 
         SfSpec before = SpecChangeTracker.snapshot(spec);
@@ -124,8 +126,7 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         spec.setUpdatedAt(LocalDateTime.now());
         int rows = specMapper.updateById(spec);
         if (rows == 0) {
-            throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + specId + " was modified concurrently; reload and retry");
+            throw concurrentModificationConflict(specId);
         }
 
         SfSpecVersion latest = selectLatestVersion(specId);
@@ -160,8 +161,7 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         spec.setUpdatedAt(LocalDateTime.now());
         int rows = specMapper.updateById(spec);
         if (rows == 0) {
-            throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + specId + " was modified concurrently; reload and retry");
+            throw concurrentModificationConflict(specId);
         }
         changeTracker.recordUpdate(before, spec, null);
         log.info("Archived spec {}", specId);
@@ -194,8 +194,7 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         spec.setUpdatedAt(LocalDateTime.now());
         int rows = specMapper.updateById(spec);
         if (rows == 0) {
-            throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + specId + " was modified concurrently; reload and retry");
+            throw concurrentModificationConflict(specId);
         }
 
         // A rollback is recorded as a NEW snapshot with the next version
@@ -299,6 +298,14 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         if (specId == null) {
             throw new BaseException(ResultCode.PARAM_ERROR, "specId is required");
         }
+    }
+
+    private static String specMessage(Long specId, String detail) {
+        return SPEC_PREFIX + specId + detail;
+    }
+
+    private static BaseException concurrentModificationConflict(Long specId) {
+        return new BaseException(ResultCode.CONFLICT, specMessage(specId, CONCURRENT_RETRY_SUFFIX));
     }
 
     private SfSpec selectSpecOrThrow(Long specId) {

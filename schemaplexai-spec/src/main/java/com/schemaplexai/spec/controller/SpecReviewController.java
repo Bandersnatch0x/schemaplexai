@@ -6,6 +6,7 @@ import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpecReview;
+import com.schemaplexai.spec.security.SpecAuthorities;
 import com.schemaplexai.spec.service.SpecReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,7 +36,7 @@ public class SpecReviewController {
 
     @Operation(summary = "删除规格评审（当前生效决策不可删除；删除写入审计）")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('spec:review')")
+    @PreAuthorize(SpecAuthorities.HAS_REVIEW)
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.success(specReviewService.deleteReview(id));
     }
@@ -60,7 +61,7 @@ public class SpecReviewController {
 
     @Operation(summary = "提交规格评审（仅 draft/in_review 可评审；APPROVED/CHANGES_REQUESTED/REJECTED，REJECTED 为终态）")
     @PostMapping("/submit")
-    @PreAuthorize("hasAuthority('spec:review')")
+    @PreAuthorize(SpecAuthorities.HAS_REVIEW)
     public Result<SfSpecReview> submitReview(@RequestParam Long specId,
                                               @RequestParam String status,
                                               @RequestParam(required = false) String comment,
