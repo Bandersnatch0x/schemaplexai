@@ -118,7 +118,8 @@ class SpecReviewServiceImplTest {
 
     @Test
     void submitReview_terminalOrInactiveStatus_throwsForbidden() {
-        for (String status : new String[]{"approved", "published", "archived", "rejected"}) {
+        for (String status : new String[]{
+                "draft", "approved", "published", "archived", "rejected"}) {
             SfSpec spec = new SfSpec();
             spec.setId(1L);
             spec.setStatus(status);
@@ -132,6 +133,25 @@ class SpecReviewServiceImplTest {
         }
 
         // A REJECTED flow genuinely ends: no review record, no status rewrite.
+        verify(specReviewMapper, never()).insert(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void submitReview_draft_throwsForbiddenRequiringSubmitForReviewFirst() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+
+        assertThatThrownBy(() -> specReviewService.submitReview(1L, 10L, "APPROVED", "LGTM"))
+                .isInstanceOf(BaseException.class)
+                .hasMessageContaining("in_review")
+                .hasMessageContaining("submit it for review")
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+
+        assertThat(spec.getStatus()).isEqualTo("draft");
         verify(specReviewMapper, never()).insert(any());
         verify(specMapper, never()).updateById(any());
     }
@@ -159,7 +179,7 @@ class SpecReviewServiceImplTest {
     void submitReview_approved_updatesSpecStatusToApproved() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
-        spec.setStatus("draft");
+        spec.setStatus("in_review");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
         when(specMapper.updateById(spec)).thenReturn(1);
@@ -180,7 +200,7 @@ class SpecReviewServiceImplTest {
         // deliberately NOT folded into draft (changes requested).
         SfSpec spec = new SfSpec();
         spec.setId(1L);
-        spec.setStatus("draft");
+        spec.setStatus("in_review");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
         when(specMapper.updateById(spec)).thenReturn(1);
@@ -214,7 +234,7 @@ class SpecReviewServiceImplTest {
     void submitReview_lowercaseApproved_isNormalized() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
-        spec.setStatus("draft");
+        spec.setStatus("in_review");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
         when(specMapper.updateById(spec)).thenReturn(1);
@@ -229,7 +249,7 @@ class SpecReviewServiceImplTest {
     void submitReview_zeroRowUpdate_throwsConflict() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
-        spec.setStatus("draft");
+        spec.setStatus("in_review");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
         when(specMapper.updateById(spec)).thenReturn(0); // a concurrent writer won the race
@@ -281,7 +301,7 @@ class SpecReviewServiceImplTest {
     void submitReview_success_insertsReview() {
         SfSpec spec = new SfSpec();
         spec.setId(1L);
-        spec.setStatus("draft");
+        spec.setStatus("in_review");
         when(specMapper.selectById(1L)).thenReturn(spec);
         when(specReviewMapper.insert(any())).thenReturn(1);
         when(specMapper.updateById(spec)).thenReturn(1);

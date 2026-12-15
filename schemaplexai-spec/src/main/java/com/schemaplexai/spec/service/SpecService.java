@@ -48,6 +48,17 @@ public interface SpecService extends IService<SfSpec> {
     boolean archiveSpec(Long specId);
 
     /**
+     * Move a draft spec into review ({@code draft -> in_review}). Only drafts
+     * may be submitted; any other status (including in_review, approved,
+     * published, archived, rejected) is rejected with FORBIDDEN. The
+     * transition is recorded in the change audit trail.
+     *
+     * @param specId the spec id
+     * @return the updated spec (status {@code in_review})
+     */
+    SfSpec submitForReview(Long specId);
+
+    /**
      * Roll a spec back to a historical version snapshot (spec-management §3.2
      * "rollback", §6.1 {@code POST /spec/specs/{id}/rollback}). The snapshot's
      * content is restored into the spec as a new editable {@code draft}; the

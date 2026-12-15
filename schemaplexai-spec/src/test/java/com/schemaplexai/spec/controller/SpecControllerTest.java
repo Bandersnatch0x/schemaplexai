@@ -161,6 +161,20 @@ class SpecControllerTest {
     }
 
     @Test
+    void submitForReview_returnsUpdatedSpec() {
+        SfSpec inReview = new SfSpec();
+        inReview.setId(1L);
+        inReview.setStatus("in_review");
+        when(specService.submitForReview(1L)).thenReturn(inReview);
+
+        Result<SfSpec> result = specController.submitForReview(1L);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus()).isEqualTo("in_review");
+        verify(specService).submitForReview(1L);
+    }
+
+    @Test
     void rollbackSpec_returnsRestoredSpec() {
         SfSpec restored = new SfSpec();
         restored.setId(1L);

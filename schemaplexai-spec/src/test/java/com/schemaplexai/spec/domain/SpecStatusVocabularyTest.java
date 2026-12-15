@@ -28,6 +28,20 @@ class SpecStatusVocabularyTest {
     }
 
     @Test
+    void isReviewable_isTrueOnlyForInReview() {
+        assertThat(SpecStatus.isReviewable("in_review")).isTrue();
+
+        for (String status : new String[]{
+                "draft", "approved", "published", "archived", "rejected",
+                "IN_REVIEW", "", "unknown"}) {
+            assertThat(SpecStatus.isReviewable(status))
+                    .as("status %s", status)
+                    .isFalse();
+        }
+        assertThat(SpecStatus.isReviewable(null)).isFalse();
+    }
+
+    @Test
     void isRollbackSource_acceptsActiveLifecycleStates() {
         for (String status : new String[]{"draft", "in_review", "approved", "published"}) {
             assertThat(SpecStatus.isRollbackSource(status))

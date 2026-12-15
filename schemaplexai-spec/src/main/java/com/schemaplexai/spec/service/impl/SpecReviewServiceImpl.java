@@ -27,6 +27,7 @@ public class SpecReviewServiceImpl extends ServiceImpl<SfSpecReviewMapper, SfSpe
     private static final String DECISION_APPROVED = "APPROVED";
     private static final String DECISION_CHANGES_REQUESTED = "CHANGES_REQUESTED";
     private static final String DECISION_REJECTED = "REJECTED";
+    private static final String SPEC_PREFIX = "Spec ";
 
     private final SfSpecMapper specMapper;
     private final SpecChangeTracker changeTracker;
@@ -56,13 +57,14 @@ public class SpecReviewServiceImpl extends ServiceImpl<SfSpecReviewMapper, SfSpe
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND, "Spec not found: " + specId);
         }
-        // Review gate (B2 + §4.1): only drafts and in-review specs may receive a
-        // decision. Checked before inserting the review row or touching the
-        // spec, so a published/archived/rejected spec cannot be moved back or
-        // revived.
+        // Review gate (B2 + §4.1): only specs that are in_review may receive a
+        // decision; drafts must first transition via submitForReview. Checked
+        // before inserting the review row or touching the spec, so a
+        // draft/published/archived/rejected spec cannot be reviewed or revived.
         if (!SpecStatus.isReviewable(spec.getStatus())) {
             throw new BaseException(ResultCode.FORBIDDEN,
-                    "Spec " + specId + " cannot be reviewed in status " + spec.getStatus());
+                    SPEC_PREFIX + specId + " cannot be reviewed in status " + spec.getStatus()
+                            + "; it must be in_review first (submit it for review)");
         }
 
         SfSpecReview review = new SfSpecReview();
@@ -89,7 +91,7 @@ public class SpecReviewServiceImpl extends ServiceImpl<SfSpecReviewMapper, SfSpe
         int rows = specMapper.updateById(spec);
         if (rows == 0) {
             throw new BaseException(ResultCode.CONFLICT,
-                    "Spec " + specId + " was modified concurrently; reload and retry");
+                    SPEC_PREFIX + specId + " was modified concurrently; reload and retry");
         }
         changeTracker.recordUpdate(before, spec, null);
 

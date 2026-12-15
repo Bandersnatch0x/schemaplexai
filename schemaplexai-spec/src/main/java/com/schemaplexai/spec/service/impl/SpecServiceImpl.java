@@ -168,6 +168,29 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
     }
 
     @Override
+    public SfSpec submitForReview(Long specId) {
+        validateSpecId(specId);
+        SfSpec spec = selectSpecOrThrow(specId);
+        // Only drafts enter review; every other state (in_review, approved,
+        // published, archived, rejected) is rejected before any write.
+        if (!SpecStatus.isEditable(spec.getStatus())) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    specMessage(specId, " cannot be submitted for review from status '"
+                            + spec.getStatus() + "'; only draft can be submitted"));
+        }
+        SfSpec before = SpecChangeTracker.snapshot(spec);
+        spec.setStatus(SpecStatus.IN_REVIEW);
+        spec.setUpdatedAt(LocalDateTime.now());
+        int rows = specMapper.updateById(spec);
+        if (rows == 0) {
+            throw concurrentModificationConflict(specId);
+        }
+        changeTracker.recordUpdate(before, spec, null);
+        log.info("Submitted spec {} for review", specId);
+        return spec;
+    }
+
+    @Override
     public SfSpec rollbackSpec(Long specId, Long versionId) {
         validateSpecId(specId);
         if (versionId == null) {

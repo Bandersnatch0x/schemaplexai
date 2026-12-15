@@ -515,6 +515,85 @@ class SpecServiceImplTest {
     }
 
     // ------------------------------------------------------------------
+    // submitForReview
+    // ------------------------------------------------------------------
+
+    @Test
+    void submitForReview_nullSpecId_throwsParamErrorWithoutLookup() {
+        assertThatThrownBy(() -> specService.submitForReview(null))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.PARAM_ERROR.getCode());
+
+        verify(specMapper, never()).selectById(any());
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void submitForReview_specNotFound_throwsSpecNotFound() {
+        when(specMapper.selectById(1L)).thenReturn(null);
+
+        assertThatThrownBy(() -> specService.submitForReview(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.SPEC_NOT_FOUND.getCode());
+
+        verify(specMapper, never()).updateById(any());
+    }
+
+    @Test
+    void submitForReview_draft_movesToInReviewAndRecordsAudit() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specMapper.updateById(spec)).thenReturn(1);
+
+        SfSpec result = specService.submitForReview(1L);
+
+        assertThat(result.getStatus()).isEqualTo("in_review");
+        assertThat(result.getUpdatedAt()).isNotNull();
+        verify(specMapper).updateById(spec);
+        verify(changeTracker).recordUpdate(any(SfSpec.class), eq(spec), isNull());
+    }
+
+    @Test
+    void submitForReview_nonDraftStatuses_throwForbiddenWithoutWrites() {
+        for (String status : new String[]{
+                "in_review", "approved", "published", "archived", "rejected"}) {
+            SfSpec spec = new SfSpec();
+            spec.setId(1L);
+            spec.setStatus(status);
+            when(specMapper.selectById(1L)).thenReturn(spec);
+
+            assertThatThrownBy(() -> specService.submitForReview(1L))
+                    .as("status " + status)
+                    .isInstanceOf(BaseException.class)
+                    .extracting("code")
+                    .isEqualTo(ResultCode.FORBIDDEN.getCode());
+        }
+
+        verify(specMapper, never()).updateById(any());
+        verify(changeTracker, never()).recordUpdate(any(), any(), any());
+    }
+
+    @Test
+    void submitForReview_zeroRowUpdate_throwsConflict() {
+        SfSpec spec = new SfSpec();
+        spec.setId(1L);
+        spec.setStatus("draft");
+        when(specMapper.selectById(1L)).thenReturn(spec);
+        when(specMapper.updateById(spec)).thenReturn(0);
+
+        assertThatThrownBy(() -> specService.submitForReview(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.CONFLICT.getCode());
+
+        verify(changeTracker, never()).recordUpdate(any(), any(), any());
+    }
+
+    // ------------------------------------------------------------------
     // rollbackSpec
     // ------------------------------------------------------------------
 
