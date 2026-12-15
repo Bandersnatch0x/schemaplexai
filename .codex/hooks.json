@@ -32,10 +32,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash 'D:\\code_space\\frige\\.codex\\hooks\\stop-gen-status.sh' || true"
-          },
-          {
-            "type": "command",
             "command": "bash 'D:\\code_space\\frige\\.codex\\hooks\\screenshots-if-dirty.sh' 2>/dev/null || true"
           },
           {
