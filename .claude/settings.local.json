@@ -155,10 +155,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/stop-gen-status.sh || true"
-          },
-          {
-            "type": "command",
             "command": "bash .claude/hooks/screenshots-if-dirty.sh 2>/dev/null || true"
           },
           {
