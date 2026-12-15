@@ -67,6 +67,7 @@ public class AmberGovernanceExporter {
 
         Path sessionDir = workspaceGuard.resolveSessionDir(targetDir, executionId, execution.getConversationId());
         Files.createDirectories(sessionDir);
+        sessionDir = workspaceGuard.assertWithinRoot(sessionDir);
 
         List<AmberExecutionLogRow> logRows = executionMapper.selectExecutionLogs(executionId, tenantId);
 
