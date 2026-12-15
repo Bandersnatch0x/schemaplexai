@@ -2,7 +2,6 @@ package com.schemaplexai.spec.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.spec.entity.SfSpecSteering;
@@ -33,12 +32,8 @@ public class SpecSteeringServiceImpl extends ServiceImpl<SfSpecSteeringMapper, S
             throw new BaseException(ResultCode.PARAM_ERROR, "Content must not be empty");
         }
 
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecSteering> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecSteering::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecSteering::getTenantId, tenantId);
-        }
         List<SfSpecSteering> steerings = specSteeringMapper.selectList(wrapper);
 
         Map<String, Boolean> results = new HashMap<>();
@@ -62,12 +57,8 @@ public class SpecSteeringServiceImpl extends ServiceImpl<SfSpecSteeringMapper, S
             throw new BaseException(ResultCode.PARAM_ERROR, "Content must not be empty");
         }
 
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecSteering> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecSteering::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecSteering::getTenantId, tenantId);
-        }
         List<SfSpecSteering> steerings = specSteeringMapper.selectList(wrapper);
 
         StringBuilder guided = new StringBuilder(content);
@@ -90,12 +81,8 @@ public class SpecSteeringServiceImpl extends ServiceImpl<SfSpecSteeringMapper, S
     @Override
     public List<SfSpecSteering> listActiveSteerings(Long specId) {
         validateSpecId(specId);
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecSteering> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecSteering::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecSteering::getTenantId, tenantId);
-        }
         wrapper.and(w -> w.isNotNull(SfSpecSteering::getDirection)
                 .or().isNotNull(SfSpecSteering::getConstraints)
                 .or().isNotNull(SfSpecSteering::getAcceptanceCriteria));

@@ -2,7 +2,6 @@ package com.schemaplexai.spec.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.spec.domain.SpecStatus;
@@ -81,12 +80,8 @@ public class SpecTemplateServiceImpl extends ServiceImpl<SfSpecTemplateMapper, S
 
     @Override
     public Optional<SfSpecTemplate> getDefaultTemplate(String category) {
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecTemplate> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecTemplate::getCategory, category);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecTemplate::getTenantId, tenantId);
-        }
         wrapper.orderByAsc(SfSpecTemplate::getCreatedAt);
         SfSpecTemplate template = specTemplateMapper.selectOne(wrapper);
         return Optional.ofNullable(template);
@@ -94,12 +89,8 @@ public class SpecTemplateServiceImpl extends ServiceImpl<SfSpecTemplateMapper, S
 
     @Override
     public List<SfSpecTemplate> listTemplatesByCategory(String category) {
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecTemplate> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecTemplate::getCategory, category);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecTemplate::getTenantId, tenantId);
-        }
         wrapper.orderByAsc(SfSpecTemplate::getName);
         return specTemplateMapper.selectList(wrapper);
     }

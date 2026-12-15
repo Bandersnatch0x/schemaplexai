@@ -2,7 +2,6 @@ package com.schemaplexai.spec.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.spec.domain.SpecStatus;
@@ -231,12 +230,8 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         validateSpecId(specId);
         int parsedVersionA = parseVersion(versionA, "versionA");
         int parsedVersionB = parseVersion(versionB, "versionB");
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecVersion::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecVersion::getTenantId, tenantId);
-        }
         wrapper.and(w -> w.eq(SfSpecVersion::getVersion, parsedVersionA)
                 .or().eq(SfSpecVersion::getVersion, parsedVersionB));
         return specVersionMapper.selectList(wrapper);
@@ -284,12 +279,8 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
      * results.
      */
     private SfSpecVersion selectLatestVersion(Long specId) {
-        String tenantId = TenantContextHolder.getTenantId();
         LambdaQueryWrapper<SfSpecVersion> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SfSpecVersion::getSpecId, specId);
-        if (tenantId != null) {
-            wrapper.eq(SfSpecVersion::getTenantId, tenantId);
-        }
         wrapper.orderByDesc(SfSpecVersion::getVersion).last("LIMIT 1");
         return specVersionMapper.selectOne(wrapper);
     }
