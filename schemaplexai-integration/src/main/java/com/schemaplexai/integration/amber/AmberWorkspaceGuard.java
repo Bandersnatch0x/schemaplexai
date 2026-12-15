@@ -4,8 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Amber 工作空间目录边界
@@ -61,6 +66,9 @@ public class AmberWorkspaceGuard {
 
     /**
      * 校验已解析的路径位于允许根内。
+     *
+     * <p>先做词法规范化与根前缀校验，再拒绝路径中的任何符号链接分量，
+     * 最后对已存在的路径段取真实路径（跟随链接）确认仍位于允许根内。
      */
     public Path assertWithinRoot(Path path) {
         if (path == null) {
@@ -70,7 +78,55 @@ public class AmberWorkspaceGuard {
         if (!normalized.startsWith(root)) {
             throw new IllegalArgumentException("Path escapes Amber workspace root: " + path);
         }
+        rejectSymlinkComponents(normalized);
+        verifyRealPathContained(normalized, path);
         return normalized;
+    }
+
+    private void rejectSymlinkComponents(Path normalized) {
+        Path current = root;
+        for (Path name : root.relativize(normalized)) {
+            current = current.resolve(name);
+            if (Files.isSymbolicLink(current)) {
+                throw new IllegalArgumentException("Symbolic link not allowed in Amber workspace path: " + normalized);
+            }
+        }
+    }
+
+    private void verifyRealPathContained(Path normalized, Path original) {
+        Path existing = normalized;
+        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return;
+        }
+        try {
+            Path realPath = existing.toRealPath();
+            if (!realPath.startsWith(realRoot())) {
+                throw new IllegalArgumentException("Path escapes Amber workspace root: " + original);
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid workspace path: " + original, e);
+        }
+    }
+
+    private Path realRoot() throws IOException {
+        Path existing = root;
+        List<Path> missing = new ArrayList<>();
+        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            Path name = existing.getFileName();
+            if (name == null) {
+                break;
+            }
+            missing.add(name);
+            existing = existing.getParent();
+        }
+        Path base = existing == null ? root : existing.toRealPath();
+        for (int i = missing.size() - 1; i >= 0; i--) {
+            base = base.resolve(missing.get(i));
+        }
+        return base;
     }
 
     /**

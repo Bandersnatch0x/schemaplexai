@@ -1,9 +1,12 @@
 package com.schemaplexai.integration.amber;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,5 +87,18 @@ class AmberWorkspaceGuardTest {
         Path outside = tempDir.toAbsolutePath().normalize().getParent();
 
         assertThrows(IllegalArgumentException.class, () -> guard.resolveSessionDir(outside, 1L, "conv-1"));
+    }
+
+    @Test
+    void resolveWorkspace_shouldRejectSymlinkComponentEscapingRoot() {
+        Path link = tempDir.resolve("escape-link");
+        try {
+            Files.createSymbolicLink(link, tempDir.toAbsolutePath().normalize().getParent());
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            Assumptions.assumeTrue(false, "Symbolic links unavailable in this environment: " + e.getMessage());
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> guard.resolveWorkspace(link.toString()));
+        assertThrows(IllegalArgumentException.class, () -> guard.resolveWorkspace("escape-link/nested"));
     }
 }

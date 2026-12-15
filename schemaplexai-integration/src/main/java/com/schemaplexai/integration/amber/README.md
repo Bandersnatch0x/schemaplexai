@@ -17,7 +17,8 @@
   （BIGINT，Long 绑定）与 `deleted = 0`；integration 服务没有注册 MyBatis-Plus
   租户拦截器，必须依赖该显式条件。
 - 所有工作空间路径以配置 `amber.workspace-root` 为允许根，规范化后拒绝 `..`
-  逃逸与根外绝对路径；会话输出目录只由清理后的 conversationId/executionId 生成。
+  逃逸、根外绝对路径与路径中的符号链接分量；会话输出目录只由清理后的
+  conversationId/executionId 生成。
 
 ## 架构
 

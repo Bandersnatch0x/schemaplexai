@@ -162,12 +162,22 @@ public class AmberExportController {
     }
 
     /**
-     * 从网关注入的 X-Tenant-Id 绑定租户上下文（网关会基于 JWT 覆盖客户端同名头）。
+     * 从网关注入的 X-Tenant-Id 绑定租户上下文。
+     *
+     * <p>若上层已基于已验证身份写入租户上下文，则头部只允许与之相同，否则拒绝；
+     * 网关必须剥离客户端自带的同名头再按 JWT 重新注入。
      */
     private void bindTenantContext(String tenantIdHeader) {
-        if (tenantIdHeader != null && !tenantIdHeader.isBlank()) {
-            TenantContextHolder.setTenantId(tenantIdHeader.trim());
+        if (tenantIdHeader == null || tenantIdHeader.isBlank()) {
+            return;
         }
+        String headerTenantId = tenantIdHeader.trim();
+        String existingTenantId = TenantContextHolder.getTenantId();
+        if (existingTenantId != null && !existingTenantId.isBlank()
+                && !existingTenantId.equals(headerTenantId)) {
+            throw new IllegalArgumentException("Tenant header does not match tenant context");
+        }
+        TenantContextHolder.setTenantId(headerTenantId);
     }
 
     private void restoreTenantContext(String previousTenantId) {
