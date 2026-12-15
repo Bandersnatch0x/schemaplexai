@@ -11,6 +11,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.List;
 
@@ -39,36 +42,24 @@ class SpecReviewControllerTest {
         review.setComment("LGTM");
     }
 
+    private static Authentication principal(String userId) {
+        TestingAuthenticationToken token = new TestingAuthenticationToken(
+                userId, "n/a", List.of(new SimpleGrantedAuthority("spec:review")));
+        token.setAuthenticated(true);
+        return token;
+    }
+
     // ========== CRUD ==========
 
     @Test
-    void create_returnsId() {
-        when(specReviewService.save(any())).thenReturn(true);
-
-        Result<Long> result = specReviewController.create(review);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isEqualTo(1L);
-    }
-
-    @Test
-    void update_returnsBoolean() {
-        when(specReviewService.updateById(any())).thenReturn(true);
-
-        Result<Boolean> result = specReviewController.update(1L, review);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isTrue();
-    }
-
-    @Test
     void delete_returnsBoolean() {
-        when(specReviewService.removeById(1L)).thenReturn(true);
+        when(specReviewService.deleteReview(1L)).thenReturn(true);
 
         Result<Boolean> result = specReviewController.delete(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).isTrue();
+        verify(specReviewService).deleteReview(1L);
     }
 
     @Test
@@ -111,20 +102,21 @@ class SpecReviewControllerTest {
     // ========== Custom endpoints ==========
 
     @Test
-    void submitReview_returnsReview() {
+    void submitReview_usesPrincipalAsReviewerId() {
         when(specReviewService.submitReview(1L, 2L, "approved", "LGTM")).thenReturn(review);
 
-        Result<SfSpecReview> result = specReviewController.submitReview(1L, 2L, "approved", "LGTM");
+        Result<SfSpecReview> result = specReviewController.submitReview(1L, "approved", "LGTM", principal("2"));
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData().getStatus()).isEqualTo("approved");
+        verify(specReviewService).submitReview(1L, 2L, "approved", "LGTM");
     }
 
     @Test
     void submitReview_withoutComment_returnsReview() {
-        when(specReviewService.submitReview(1L, 2L, "rejected", null)).thenReturn(review);
+        when(specReviewService.submitReview(1L, 42L, "rejected", null)).thenReturn(review);
 
-        Result<SfSpecReview> result = specReviewController.submitReview(1L, 2L, "rejected", null);
+        Result<SfSpecReview> result = specReviewController.submitReview(1L, "rejected", null, principal("42"));
 
         assertThat(result.getCode()).isEqualTo(200);
     }

@@ -5,7 +5,9 @@ import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.entity.SfSpec;
+import com.schemaplexai.spec.entity.SfSpecChange;
 import com.schemaplexai.spec.entity.SfSpecVersion;
+import com.schemaplexai.spec.service.SpecChangeTracker;
 import com.schemaplexai.spec.service.SpecService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,6 +29,9 @@ class SpecControllerTest {
 
     @Mock
     private SpecService specService;
+
+    @Mock
+    private SpecChangeTracker specChangeTracker;
 
     @InjectMocks
     private SpecController specController;
@@ -45,7 +51,7 @@ class SpecControllerTest {
         version = new SfSpecVersion();
         version.setId(1L);
         version.setSpecId(1L);
-        version.setVersion("1.0.0");
+        version.setVersion(1);
         version.setContent("content");
     }
 
@@ -53,7 +59,7 @@ class SpecControllerTest {
 
     @Test
     void create_returnsId() {
-        when(specService.save(any())).thenReturn(true);
+        when(specService.createSpec(any())).thenReturn(spec);
 
         Result<Long> result = specController.create(spec);
 
@@ -63,7 +69,7 @@ class SpecControllerTest {
 
     @Test
     void update_returnsBoolean() {
-        when(specService.updateById(any())).thenReturn(true);
+        when(specService.updateSpec(eq(1L), any())).thenReturn(true);
 
         Result<Boolean> result = specController.update(1L, spec);
 
@@ -73,7 +79,7 @@ class SpecControllerTest {
 
     @Test
     void delete_returnsBoolean() {
-        when(specService.removeById(1L)).thenReturn(true);
+        when(specService.deleteSpec(1L)).thenReturn(true);
 
         Result<Boolean> result = specController.delete(1L);
 
@@ -127,7 +133,7 @@ class SpecControllerTest {
         Result<SfSpecVersion> result = specController.publishSpec(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -141,13 +147,42 @@ class SpecControllerTest {
     }
 
     @Test
+    void getChanges_returnsAuditTrail() {
+        SfSpecChange change = new SfSpecChange();
+        change.setSpecId(1L);
+        change.setFieldName("status");
+        when(specChangeTracker.listBySpec(1L)).thenReturn(List.of(change));
+
+        Result<List<SfSpecChange>> result = specController.getChanges(1L);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData()).hasSize(1);
+        verify(specChangeTracker).listBySpec(1L);
+    }
+
+    @Test
+    void rollbackSpec_returnsRestoredSpec() {
+        SfSpec restored = new SfSpec();
+        restored.setId(1L);
+        restored.setStatus("draft");
+        restored.setContent("known good content");
+        when(specService.rollbackSpec(1L, 5L)).thenReturn(restored);
+
+        Result<SfSpec> result = specController.rollbackSpec(1L, 5L);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus()).isEqualTo("draft");
+        assertThat(result.getData().getContent()).isEqualTo("known good content");
+    }
+
+    @Test
     void getLatestVersion_found() {
         when(specService.getLatestVersion(1L)).thenReturn(Optional.of(version));
 
         Result<SfSpecVersion> result = specController.getLatestVersion(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -161,9 +196,9 @@ class SpecControllerTest {
 
     @Test
     void compareVersions_returnsList() {
-        when(specService.compareVersions(1L, "1.0.0", "1.1.0")).thenReturn(List.of(version));
+        when(specService.compareVersions(1L, "1", "2")).thenReturn(List.of(version));
 
-        Result<List<SfSpecVersion>> result = specController.compareVersions(1L, "1.0.0", "1.1.0");
+        Result<List<SfSpecVersion>> result = specController.compareVersions(1L, "1", "2");
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).hasSize(1);

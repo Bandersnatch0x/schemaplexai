@@ -1,7 +1,9 @@
 package com.schemaplexai.spec.controller;
 
+import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.page.PageParam;
 import com.schemaplexai.common.result.Result;
+import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.model.dto.PageResult;
 import com.schemaplexai.spec.dto.SpecDiffResult;
 import com.schemaplexai.spec.entity.SfSpecVersion;
@@ -16,7 +18,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +39,7 @@ class SpecVersionControllerTest {
         version = new SfSpecVersion();
         version.setId(1L);
         version.setSpecId(1L);
-        version.setVersion("1.0.0");
+        version.setVersion(1);
         version.setContent("content");
         version.setChangeLog("init");
     }
@@ -43,33 +47,38 @@ class SpecVersionControllerTest {
     // ========== CRUD ==========
 
     @Test
-    void create_returnsId() {
-        when(specVersionService.save(any())).thenReturn(true);
+    void create_routesThroughCreateVersionInsteadOfRawSave() {
+        SfSpecVersion created = new SfSpecVersion();
+        created.setId(9L);
+        when(specVersionService.createVersion(1L, "1", "content", "init")).thenReturn(created);
 
         Result<Long> result = specVersionController.create(version);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isEqualTo(1L);
+        assertThat(result.getData()).isEqualTo(9L);
+        verify(specVersionService).createVersion(1L, "1", "content", "init");
+        verify(specVersionService, never()).save(any());
     }
 
     @Test
-    void update_returnsBoolean() {
-        when(specVersionService.updateById(any())).thenReturn(true);
+    void update_alwaysRejected_snapshotsImmutable() {
+        when(specVersionService.updateVersion(eq(1L), any()))
+                .thenThrow(new com.schemaplexai.common.exception.BaseException(
+                        com.schemaplexai.common.result.ResultCode.FORBIDDEN, "immutable"));
 
-        Result<Boolean> result = specVersionController.update(1L, version);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> specVersionController.update(1L, version))
+                .isInstanceOf(com.schemaplexai.common.exception.BaseException.class);
     }
 
     @Test
-    void delete_returnsBoolean() {
-        when(specVersionService.removeById(1L)).thenReturn(true);
+    void delete_alwaysRejected_snapshotsImmutable() {
+        when(specVersionService.deleteVersion(1L))
+                .thenThrow(new BaseException(ResultCode.FORBIDDEN, "immutable"));
 
-        Result<Boolean> result = specVersionController.delete(1L);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData()).isTrue();
+        assertThatThrownBy(() -> specVersionController.delete(1L))
+                .isInstanceOf(BaseException.class)
+                .extracting("code")
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
     }
 
     @Test
@@ -79,7 +88,7 @@ class SpecVersionControllerTest {
         Result<SfSpecVersion> result = specVersionController.get(1L);
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 
     @Test
@@ -129,11 +138,11 @@ class SpecVersionControllerTest {
 
     @Test
     void publish_returnsVersion() {
-        when(specVersionService.createVersion(1L, "1.0.0", "content", "init")).thenReturn(version);
+        when(specVersionService.createVersion(1L, "1", "content", "init")).thenReturn(version);
 
-        Result<SfSpecVersion> result = specVersionController.publish(1L, "1.0.0", "content", "init");
+        Result<SfSpecVersion> result = specVersionController.publish(1L, "1", "content", "init");
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getVersion()).isEqualTo("1.0.0");
+        assertThat(result.getData().getVersion()).isEqualTo(1);
     }
 }

@@ -9,6 +9,7 @@ import com.schemaplexai.spec.service.SpecTemplateService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,7 +51,12 @@ class SpecTemplateControllerTest {
 
     @Test
     void create_returnsId() {
-        when(specTemplateService.save(any())).thenReturn(true);
+        // The server clears the body id and the id generator assigns a new one.
+        when(specTemplateService.save(any())).thenAnswer(invocation -> {
+            SfSpecTemplate saved = invocation.getArgument(0);
+            saved.setId(1L);
+            return true;
+        });
 
         Result<Long> result = specTemplateController.create(template);
 
@@ -66,6 +72,52 @@ class SpecTemplateControllerTest {
 
         assertThat(result.getCode()).isEqualTo(200);
         assertThat(result.getData()).isTrue();
+    }
+
+    @Test
+    void create_clearsServerControlledFieldsFromBody() {
+        SfSpecTemplate body = new SfSpecTemplate();
+        body.setId(99L);
+        body.setTenantId("999");
+        body.setDeleted(1);
+        body.setCreatedBy(7L);
+        body.setUpdatedBy(8L);
+        body.setName("tpl");
+        when(specTemplateService.save(any())).thenReturn(true);
+
+        specTemplateController.create(body);
+
+        ArgumentCaptor<SfSpecTemplate> captor = ArgumentCaptor.forClass(SfSpecTemplate.class);
+        verify(specTemplateService).save(captor.capture());
+        SfSpecTemplate saved = captor.getValue();
+        assertThat(saved.getId()).isNull();
+        assertThat(saved.getTenantId()).isNull();
+        assertThat(saved.getDeleted()).isNull();
+        assertThat(saved.getCreatedBy()).isNull();
+        assertThat(saved.getUpdatedBy()).isNull();
+        assertThat(saved.getName()).isEqualTo("tpl");
+    }
+
+    @Test
+    void update_clearsServerControlledFieldsButKeepsPathId() {
+        SfSpecTemplate body = new SfSpecTemplate();
+        body.setTenantId("999");
+        body.setDeleted(1);
+        body.setCreatedBy(7L);
+        body.setUpdatedBy(8L);
+        body.setName("tpl");
+        when(specTemplateService.updateById(any())).thenReturn(true);
+
+        specTemplateController.update(5L, body);
+
+        ArgumentCaptor<SfSpecTemplate> captor = ArgumentCaptor.forClass(SfSpecTemplate.class);
+        verify(specTemplateService).updateById(captor.capture());
+        SfSpecTemplate updated = captor.getValue();
+        assertThat(updated.getId()).isEqualTo(5L);
+        assertThat(updated.getTenantId()).isNull();
+        assertThat(updated.getDeleted()).isNull();
+        assertThat(updated.getCreatedBy()).isNull();
+        assertThat(updated.getUpdatedBy()).isNull();
     }
 
     @Test
