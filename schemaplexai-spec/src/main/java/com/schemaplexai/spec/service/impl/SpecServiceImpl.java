@@ -177,6 +177,14 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND);
         }
+        // Rollback source whitelist: rejected/archived are terminal and
+        // null/unknown statuses are never valid sources. Checked before the
+        // version snapshot is read or any row is written.
+        if (!SpecStatus.isRollbackSource(spec.getStatus())) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    specMessage(specId, " cannot be rolled back from status '"
+                            + spec.getStatus() + "'"));
+        }
         SfSpecVersion snapshot = specVersionMapper.selectById(versionId);
         if (snapshot == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND, "Spec version not found: " + versionId);

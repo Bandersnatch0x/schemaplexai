@@ -81,7 +81,7 @@ public class SpecController {
         return Result.success(specService.archiveSpec(id));
     }
 
-    @Operation(summary = "回滚到指定历史版本")
+    @Operation(summary = "回滚到指定历史版本（仅 draft/in_review/approved/published 可回滚；rejected/archived 终态返回 FORBIDDEN）")
     @PostMapping("/{id}/rollback")
     @PreAuthorize(SpecAuthorities.HAS_ROLLBACK)
     public Result<SfSpec> rollbackSpec(@PathVariable Long id, @RequestParam Long versionId) {

@@ -52,6 +52,10 @@ public interface SpecService extends IService<SfSpec> {
      * "rollback", §6.1 {@code POST /spec/specs/{id}/rollback}). The snapshot's
      * content is restored into the spec as a new editable {@code draft}; the
      * historical snapshot itself is never mutated (snapshots are immutable).
+     * Only {@code draft}, {@code in_review}, {@code approved} and
+     * {@code published} are valid rollback sources; terminal states
+     * ({@code rejected}, {@code archived}) and null/unknown values are
+     * rejected with FORBIDDEN before any data is read or written.
      * Distinct from {@link #archiveSpec(Long)}: rollback returns the document
      * to an active working state, archive removes it from the active lifecycle.
      *

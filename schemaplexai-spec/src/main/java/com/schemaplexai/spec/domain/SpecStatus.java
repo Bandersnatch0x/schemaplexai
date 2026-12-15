@@ -42,4 +42,16 @@ public final class SpecStatus {
     public static boolean isReviewable(String status) {
         return DRAFT.equals(status) || IN_REVIEW.equals(status);
     }
+
+    /**
+     * A rollback may only start from an active lifecycle state: draft,
+     * in_review, approved or published. Terminal states ({@link #REJECTED},
+     * {@link #ARCHIVED}) and null/unknown values are rejected.
+     */
+    public static boolean isRollbackSource(String status) {
+        return DRAFT.equals(status)
+                || IN_REVIEW.equals(status)
+                || APPROVED.equals(status)
+                || PUBLISHED.equals(status);
+    }
 }
