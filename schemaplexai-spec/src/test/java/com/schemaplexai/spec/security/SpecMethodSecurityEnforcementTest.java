@@ -110,6 +110,23 @@ class SpecMethodSecurityEnforcementTest {
     }
 
     @Test
+    void submitForReview_deniedWithoutWriteAuthority() {
+        authenticate(SpecAuthorities.PUBLISH, SpecAuthorities.ROLLBACK, SpecAuthorities.DELETE);
+
+        assertThatThrownBy(() -> controller.submitForReview(1L))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void submitForReview_allowedWithWriteAuthority() {
+        when(specService.submitForReview(anyLong())).thenReturn(new SfSpec());
+        authenticate(SpecAuthorities.WRITE);
+
+        assertThatCode(() -> controller.submitForReview(1L)).doesNotThrowAnyException();
+        verify(specService).submitForReview(1L);
+    }
+
+    @Test
     void rollback_deniedWithoutRollbackAuthority() {
         authenticate(SpecAuthorities.WRITE, SpecAuthorities.PUBLISH);
 

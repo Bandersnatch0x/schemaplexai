@@ -168,6 +168,29 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
     }
 
     @Override
+    public SfSpec submitForReview(Long specId) {
+        validateSpecId(specId);
+        SfSpec spec = selectSpecOrThrow(specId);
+        // Only drafts enter review; every other state (in_review, approved,
+        // published, archived, rejected) is rejected before any write.
+        if (!SpecStatus.isEditable(spec.getStatus())) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    specMessage(specId, " cannot be submitted for review from status '"
+                            + spec.getStatus() + "'; only draft can be submitted"));
+        }
+        SfSpec before = SpecChangeTracker.snapshot(spec);
+        spec.setStatus(SpecStatus.IN_REVIEW);
+        spec.setUpdatedAt(LocalDateTime.now());
+        int rows = specMapper.updateById(spec);
+        if (rows == 0) {
+            throw concurrentModificationConflict(specId);
+        }
+        changeTracker.recordUpdate(before, spec, null);
+        log.info("Submitted spec {} for review", specId);
+        return spec;
+    }
+
+    @Override
     public SfSpec rollbackSpec(Long specId, Long versionId) {
         validateSpecId(specId);
         if (versionId == null) {
@@ -176,6 +199,14 @@ public class SpecServiceImpl extends ServiceImpl<SfSpecMapper, SfSpec> implement
         SfSpec spec = specMapper.selectById(specId);
         if (spec == null) {
             throw new BaseException(ResultCode.SPEC_NOT_FOUND);
+        }
+        // Rollback source whitelist: rejected/archived are terminal and
+        // null/unknown statuses are never valid sources. Checked before the
+        // version snapshot is read or any row is written.
+        if (!SpecStatus.isRollbackSource(spec.getStatus())) {
+            throw new BaseException(ResultCode.FORBIDDEN,
+                    specMessage(specId, " cannot be rolled back from status '"
+                            + spec.getStatus() + "'"));
         }
         SfSpecVersion snapshot = specVersionMapper.selectById(versionId);
         if (snapshot == null) {

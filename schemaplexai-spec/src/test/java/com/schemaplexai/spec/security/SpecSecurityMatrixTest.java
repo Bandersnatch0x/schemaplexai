@@ -81,6 +81,12 @@ class SpecSecurityMatrixTest {
     }
 
     @Test
+    void submitForReview_requiresEditorAuthority() {
+        assertThat(preAuthorizeOn(SpecController.class, "submitForReview"))
+                .isEqualTo("hasAuthority('spec:write')");
+    }
+
+    @Test
     void review_writesRequireReviewAuthorityAndRawWritesAreGone() {
         assertThat(preAuthorizeOn(SpecReviewController.class, "submitReview"))
                 .isEqualTo("hasAuthority('spec:review')");

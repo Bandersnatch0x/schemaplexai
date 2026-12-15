@@ -59,7 +59,7 @@ public class SpecReviewController {
         return Result.success(PageResult.of(page.getRecords(), page.getTotal(), pageParam.getCurrent(), pageParam.getSize()));
     }
 
-    @Operation(summary = "提交规格评审（仅 draft/in_review 可评审；APPROVED/CHANGES_REQUESTED/REJECTED，REJECTED 为终态）")
+    @Operation(summary = "提交规格评审（仅 in_review 可评审，draft 需先调用 POST /spec/specs/{id}/submit-review；APPROVED/CHANGES_REQUESTED/REJECTED，REJECTED 为终态）")
     @PostMapping("/submit")
     @PreAuthorize(SpecAuthorities.HAS_REVIEW)
     public Result<SfSpecReview> submitReview(@RequestParam Long specId,
