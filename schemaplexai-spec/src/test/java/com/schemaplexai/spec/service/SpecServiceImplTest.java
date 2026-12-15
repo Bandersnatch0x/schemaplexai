@@ -97,6 +97,8 @@ class SpecServiceImplTest {
         input.setId(99L);
         input.setTenantId("999");
         input.setDeleted(1);
+        input.setCreatedAt(java.time.LocalDateTime.of(2020, 1, 2, 3, 4));
+        input.setUpdatedAt(java.time.LocalDateTime.of(2020, 1, 2, 3, 4));
         input.setCreatedBy(7L);
         input.setUpdatedBy(8L);
         input.setVersion(9);
@@ -107,6 +109,8 @@ class SpecServiceImplTest {
         assertThat(result.getId()).isNull();
         assertThat(result.getTenantId()).isNull();
         assertThat(result.getDeleted()).isNull();
+        assertThat(result.getCreatedAt()).isNull();
+        assertThat(result.getUpdatedAt()).isNull();
         assertThat(result.getCreatedBy()).isNull();
         assertThat(result.getUpdatedBy()).isNull();
         assertThat(result.getVersion()).isNull();
