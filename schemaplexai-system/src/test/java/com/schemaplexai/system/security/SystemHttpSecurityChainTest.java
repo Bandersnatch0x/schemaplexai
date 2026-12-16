@@ -83,6 +83,23 @@ class SystemHttpSecurityChainTest {
     }
 
     @Test
+    void tenantWriteEndpoint_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/system/tenants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Tenant\",\"code\":\"T1\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
+    void tenantDeleteEndpoint_withoutToken_returns401() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/system/tenants/1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
     void businessEndpoint_withoutToken_returns401WithResultJson() throws Exception {
         mockMvc.perform(get("/system/users"))
                 .andExpect(status().isUnauthorized())
