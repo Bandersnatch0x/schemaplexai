@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -24,7 +25,10 @@ public class AuthController {
     public Result<Map<String, String>> login(@RequestBody Map<String, String> params, HttpServletRequest request) {
         String username = params.get("username");
         String password = params.get("password");
-        String tenantId = request.getHeader(CommonConstants.HEADER_TENANT_ID);
+        String tenantId = params.get("tenantId");
+        if (!StringUtils.hasText(tenantId)) {
+            tenantId = request.getHeader(CommonConstants.HEADER_TENANT_ID);
+        }
         return Result.success(authService.login(username, password, tenantId));
     }
 

@@ -16,7 +16,7 @@ spring:
         - id: web-route
           uri: http://localhost:8082
           predicates:
-            - Path=/web/**
+            - Path=/web/**,/sse/**,/ws/**
         - id: agent-config-route
           uri: http://localhost:8083
           predicates:
@@ -57,6 +57,10 @@ spring:
           uri: http://localhost:8091
           predicates:
             - Path=/task/**
+        - id: admin-route
+          uri: http://localhost:8092
+          predicates:
+            - Path=/admin/**
       globalcors:
         cors-configurations:
           '[/**]':

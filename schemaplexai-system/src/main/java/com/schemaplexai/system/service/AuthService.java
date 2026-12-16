@@ -1,6 +1,7 @@
 package com.schemaplexai.system.service;
 
 import com.schemaplexai.common.constants.CommonConstants;
+import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.redis.TenantRedisKeyResolver;
 import com.schemaplexai.common.result.ResultCode;
@@ -60,29 +61,39 @@ public class AuthService {
             throw new BaseException(ResultCode.PARAM_ERROR, "tenant id is empty");
         }
 
-        SfUser user = userService.getByUsernameAndTenantId(username, tenantId);
-        if (user == null) {
-            throw new BaseException(ResultCode.USER_NOT_FOUND);
+        String previousTenantId = TenantContextHolder.getTenantId();
+        TenantContextHolder.setTenantId(tenantId);
+        try {
+            SfUser user = userService.getByUsernameAndTenantId(username, tenantId);
+            if (user == null) {
+                throw new BaseException(ResultCode.USER_NOT_FOUND);
+            }
+
+            if (!passwordEncoder.matches(password, user.getPassword())) {
+                throw new BaseException(ResultCode.PASSWORD_ERROR);
+            }
+
+            String accessToken = generateToken(user.getId().toString(), tenantId, jwtExpiration);
+            String refreshToken = generateToken(user.getId().toString(), tenantId, jwtRefreshExpiration);
+
+            stringRedisTemplate.opsForValue().set(
+                    TenantRedisKeyResolver.tokenSession(user.getId().toString()),
+                    accessToken,
+                    Duration.ofMillis(jwtExpiration)
+            );
+
+            Map<String, String> result = new HashMap<>();
+            result.put("accessToken", accessToken);
+            result.put("refreshToken", refreshToken);
+            result.put("tokenType", CommonConstants.TOKEN_PREFIX.trim());
+            return result;
+        } finally {
+            if (previousTenantId == null) {
+                TenantContextHolder.clear();
+            } else {
+                TenantContextHolder.setTenantId(previousTenantId);
+            }
         }
-
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new BaseException(ResultCode.PASSWORD_ERROR);
-        }
-
-        String accessToken = generateToken(user.getId().toString(), tenantId, jwtExpiration);
-        String refreshToken = generateToken(user.getId().toString(), tenantId, jwtRefreshExpiration);
-
-        stringRedisTemplate.opsForValue().set(
-                TenantRedisKeyResolver.tokenSession(user.getId().toString()),
-                accessToken,
-                Duration.ofMillis(jwtExpiration)
-        );
-
-        Map<String, String> result = new HashMap<>();
-        result.put("accessToken", accessToken);
-        result.put("refreshToken", refreshToken);
-        result.put("tokenType", CommonConstants.TOKEN_PREFIX.trim());
-        return result;
     }
 
     public Map<String, String> refreshToken(String refreshToken) {

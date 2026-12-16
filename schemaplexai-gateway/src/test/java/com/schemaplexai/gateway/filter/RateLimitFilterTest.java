@@ -11,7 +11,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.cloud.gateway.support.NotFoundException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -110,6 +112,37 @@ class RateLimitFilterTest {
 
         verify(response).setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
         verify(chain, never()).filter(exchange);
+    }
+
+    @Test
+    void filter_downstreamNotFoundError_propagates503InsteadOf429() {
+        when(valueOps.increment(anyString())).thenReturn(Mono.just(1L));
+        when(redisTemplate.expire(anyString(), any())).thenReturn(Mono.just(true));
+        NotFoundException downstream = NotFoundException.create(false, "Unable to find instance for schemaplexai-system");
+        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.error(downstream));
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .expectErrorSatisfies(error -> assertThat(error).isSameAs(downstream))
+                .verify();
+
+        verify(response, never()).setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void filter_downstreamServiceUnavailableError_preservesStatus() {
+        when(valueOps.increment(anyString())).thenReturn(Mono.just(1L));
+        when(redisTemplate.expire(anyString(), any())).thenReturn(Mono.just(true));
+        ResponseStatusException downstream = new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "upstream down");
+        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.error(downstream));
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isSameAs(downstream)
+                        .isInstanceOfSatisfying(ResponseStatusException.class,
+                                ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)))
+                .verify();
+
+        verify(response, never()).setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test

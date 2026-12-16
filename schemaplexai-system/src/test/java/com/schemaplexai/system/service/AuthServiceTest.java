@@ -1,6 +1,7 @@
 package com.schemaplexai.system.service;
 
 import com.schemaplexai.common.constants.CommonConstants;
+import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.exception.BaseException;
 import com.schemaplexai.common.result.ResultCode;
 import com.schemaplexai.system.entity.SfUser;
@@ -77,6 +78,30 @@ class AuthServiceTest {
         assertThat(result.get("tokenType")).isEqualTo("Bearer");
         assertThat(result.get("accessToken")).isNotBlank();
         assertThat(result.get("refreshToken")).isNotBlank();
+    }
+
+    @Test
+    void login_bindsTenantContextForUserLookupAndClearsAfter() {
+        when(userService.getByUsernameAndTenantId("testuser", "1")).thenAnswer(invocation -> {
+            assertThat(TenantContextHolder.getTenantId()).isEqualTo("1");
+            return sampleUser;
+        });
+        when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
+        sampleUser.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("rawPassword"));
+
+        authService.login("testuser", "rawPassword", "1");
+
+        assertThat(TenantContextHolder.getTenantId()).isNull();
+    }
+
+    @Test
+    void login_userNotFound_clearsTenantContext() {
+        when(userService.getByUsernameAndTenantId("nonexistent", "1")).thenReturn(null);
+
+        assertThatThrownBy(() -> authService.login("nonexistent", "password", "1"))
+                .isInstanceOf(BaseException.class);
+
+        assertThat(TenantContextHolder.getTenantId()).isNull();
     }
 
     @Test

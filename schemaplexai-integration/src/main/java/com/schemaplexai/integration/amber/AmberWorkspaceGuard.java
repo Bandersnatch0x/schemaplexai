@@ -9,8 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Amber 工作空间目录边界
@@ -94,16 +92,13 @@ public class AmberWorkspaceGuard {
     }
 
     private void verifyRealPathContained(Path normalized, Path original) {
-        Path existing = normalized;
-        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
-            existing = existing.getParent();
-        }
-        if (existing == null) {
+        Path existing = deepestExistingAncestor(normalized);
+        Path existingRoot = deepestExistingAncestor(root);
+        if (existing == null || existingRoot == null) {
             return;
         }
         try {
-            Path realPath = existing.toRealPath();
-            if (!realPath.startsWith(realRoot())) {
+            if (!existing.toRealPath().startsWith(existingRoot.toRealPath())) {
                 throw new IllegalArgumentException("Path escapes Amber workspace root: " + original);
             }
         } catch (IOException e) {
@@ -111,22 +106,12 @@ public class AmberWorkspaceGuard {
         }
     }
 
-    private Path realRoot() throws IOException {
-        Path existing = root;
-        List<Path> missing = new ArrayList<>();
+    private Path deepestExistingAncestor(Path path) {
+        Path existing = path;
         while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
-            Path name = existing.getFileName();
-            if (name == null) {
-                break;
-            }
-            missing.add(name);
             existing = existing.getParent();
         }
-        Path base = existing == null ? root : existing.toRealPath();
-        for (int i = missing.size() - 1; i >= 0; i--) {
-            base = base.resolve(missing.get(i));
-        }
-        return base;
+        return existing;
     }
 
     /**

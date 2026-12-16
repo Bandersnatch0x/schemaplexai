@@ -37,6 +37,25 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         String windowKey = String.valueOf(System.currentTimeMillis() / 1000 / 60);
         String key = resolveRateLimitKey(request, windowKey);
 
+        return checkRateLimit(key)
+                .onErrorResume(e -> {
+                    log.error("Rate limit check failed, denying request", e);
+                    return Mono.just((long) MAX_REQUESTS + 1);
+                })
+                .flatMap(count -> {
+                    if (count > MAX_REQUESTS) {
+                        return rateLimitExceeded(exchange.getResponse());
+                    }
+                    return chain.filter(exchange);
+                });
+    }
+
+    /**
+     * Counts the current request against the rate-limit window. Kept separate
+     * from {@link #filter} so downstream routing errors (e.g. a 503 from an
+     * unavailable upstream) are never translated into a 429 rate-limit error.
+     */
+    private Mono<Long> checkRateLimit(String key) {
         return reactiveStringRedisTemplate.opsForValue()
                 .increment(key)
                 .flatMap(count -> {
@@ -45,16 +64,6 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
                                 .thenReturn(count);
                     }
                     return Mono.just(count);
-                })
-                .flatMap(count -> {
-                    if (count > MAX_REQUESTS) {
-                        return rateLimitExceeded(exchange.getResponse());
-                    }
-                    return chain.filter(exchange);
-                })
-                .onErrorResume(e -> {
-                    log.error("Rate limit check failed, denying request", e);
-                    return rateLimitExceeded(exchange.getResponse());
                 });
     }
 

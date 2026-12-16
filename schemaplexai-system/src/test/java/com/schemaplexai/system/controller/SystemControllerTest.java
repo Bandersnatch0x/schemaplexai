@@ -56,6 +56,32 @@ class SystemControllerTest {
     }
 
     @Test
+    void auth_login_usesTenantIdFromRequestBody() {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(authService.login("admin", "pass", "1")).thenReturn(Map.of("token", "abc"));
+
+        Result<Map<String, String>> result = authController.login(
+                Map.of("username", "admin", "password", "pass", "tenantId", "1"), req);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData()).containsEntry("token", "abc");
+        verify(req, never()).getHeader(CommonConstants.HEADER_TENANT_ID);
+    }
+
+    @Test
+    void auth_login_fallsBackToHeaderWhenBodyTenantIdBlank() {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getHeader("X-Tenant-Id")).thenReturn("1");
+        when(authService.login("admin", "pass", "1")).thenReturn(Map.of("token", "abc"));
+
+        Result<Map<String, String>> result = authController.login(
+                Map.of("username", "admin", "password", "pass", "tenantId", " "), req);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        verify(authService).login("admin", "pass", "1");
+    }
+
+    @Test
     void auth_refresh() {
         when(authService.refreshToken("rt")).thenReturn(Map.of("token", "abc"));
         Result<Map<String, String>> result = authController.refresh(Map.of("refreshToken", "rt"));
