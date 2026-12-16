@@ -1,4 +1,4 @@
-<!-- AUTO-GENERATED: sync-wiki.sh at 2026-05-28T16:38:29Z -->
+<!-- AUTO-GENERATED: sync-wiki.sh at 2026-12-16T03:38:29Z -->
 
 ## Auto-Generated Gap Scan
 
@@ -48,6 +48,7 @@
 - Missing wiki page for service: `DisabledFileStorageService` (source: D:/code_space/frige/schemaplexai-context/src/main/java/com/schemaplexai/context/service/impl/DisabledFileStorageService.java)
 - Missing wiki page for service: `MinioFileStorageService` (source: D:/code_space/frige/schemaplexai-context/src/main/java/com/schemaplexai/context/service/impl/MinioFileStorageService.java)
 - Missing wiki page for service: `NoOpFileScanService` (source: D:/code_space/frige/schemaplexai-context/src/main/java/com/schemaplexai/context/service/impl/NoOpFileScanService.java)
+- Missing wiki page for service: `AmberGovernanceService` (source: D:/code_space/frige/schemaplexai-integration/src/main/java/com/schemaplexai/integration/amber/AmberGovernanceService.java)
 - Missing wiki page for service: `ClickHouseCostSyncService` (source: D:/code_space/frige/schemaplexai-ops/src/main/java/com/schemaplexai/ops/service/ClickHouseCostSyncService.java)
 - Missing wiki page for service: `CostDataSyncService` (source: D:/code_space/frige/schemaplexai-ops/src/main/java/com/schemaplexai/ops/service/CostDataSyncService.java)
 - Missing wiki page for service: `DisabledCostDataSyncService` (source: D:/code_space/frige/schemaplexai-ops/src/main/java/com/schemaplexai/ops/service/DisabledCostDataSyncService.java)

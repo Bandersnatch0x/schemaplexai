@@ -1,11 +1,11 @@
-<!-- AUTO-GENERATED: sync-wiki.sh at 2026-05-28T16:35:42Z -->
+<!-- AUTO-GENERATED: sync-wiki.sh at 2026-12-16T03:35:39Z -->
 
 ---
 title: Wiki Operation Log
 type: log
 source: auto-generated
-creation_date: 2026-05-29
-update_date: 2026-05-29
+creation_date: 2026-12-16
+update_date: 2026-12-16
 tags: [wiki, log, maintenance]
 confidence: high
 ---
@@ -14,46 +14,46 @@ confidence: high
 
 > Auto-generated from git log + docs/ status. Manual edits will be overwritten.
 
-## 2026-05-10 — chore: update wiki sync stamp after M7 plan completion
-b579680
-## 2026-05-10 — feat: M7 Execution Control Plane infrastructure completion
-759d6d8
-## 2026-05-09 — test: M4.5 Cost Projection follow-up — BudgetServiceImpl and RabbitMqConfig tests
-2ff1a80
-## 2026-05-09 — feat: M6 Execution Control Plane infrastructure
-d853f49
-## 2026-05-09 — test(web): M4.2 SseController execution-specific subscription tests
-7dc6e2a
-## 2026-05-09 — feat(agent-engine): M4.3 Event Replay + Gap Recovery, M5.1 Compliance Reporting API
-00c981e
-## 2026-05-09 — feat(agent-engine): M4.2/M4.4/M4.5 SSE Streaming, Audit Trail, and Cost Projection
-9405ee9
-## 2026-05-09 — feat(agent-engine): M4.1 Outbox Publisher with retry, backoff, and DEAD letter handling
-9d6a87f
-## 2026-05-09 — feat(workflow): Phase 3 BPMN approval workflow with escalation and SLA policies
-ad3eabc
-## 2026-05-09 — feat(agent-engine): Phase 0-2 execution control plane — event log, approval, state machine
-01f07df
-## 2026-05-09 — docs: update wiki for MAF Phase 1-3 + Tessera P0-P1 completion
-1871270
-## 2026-05-09 — test: v1 coverage for model, dao, web, integration, context, gateway
-1ceb528
-## 2026-05-09 — feat: Tessera P1 Task Branch Manager
-116d075
-## 2026-05-09 — feat: MAF Phase 3 Group Chat + Tessera P1 External Agent SPI
-2dab4a0
-## 2026-05-09 — test(common): add TenantRedisKeyResolverTest — 24 tests, 91% redis pkg coverage
-27f491c
-## 2026-05-09 — chore: sync development status
-82c36e3
-## 2026-05-09 — refactor: refine HandoffStateHandler, streamline UI component tests
-c00e329
-## 2026-05-08 — fix(workflow): JoinNodeExecutor should skip failed results in join
-a2f1d0a
-## 2026-05-08 — chore: sync wiki from recent commits
-3dc963b
-## 2026-05-08 — test: fix AgentExecutionStateTest for HANDOFF, add HandoffStateHandlerTest
-8843972
+## 2026-12-16 — Merge pull request #20 from Bandersnatch0x/docs/update-development-status
+1a482d5
+## 2026-12-16 — docs: refresh DEVELOPMENT_STATUS with Amber integration and spec governance progress
+9e2bd53
+## 2026-12-16 — Merge pull request #19 from Bandersnatch0x/test/login-page-smoke-spec
+5e285dc
+## 2026-12-15 — test: add login page smoke spec
+81ab34f
+## 2026-12-16 — Merge pull request #17 from Bandersnatch0x/docs/amber-integration-sync
+5cbf93e
+## 2026-12-16 — Merge branch 'master' into docs/amber-integration-sync
+a066630
+## 2026-12-16 — Merge pull request #18 from Bandersnatch0x/fix/amber-tenant-binding
+44a4151
+## 2026-12-15 — fix(integration): require trusted gateway marker for Amber tenant binding
+c3f0b05
+## 2026-12-15 — docs: sync Amber governance docs with merged integration implementation
+ab3d005
+## 2026-12-15 — Merge pull request #16 from Bandersnatch0x/fix/amber-integration-compile
+268513b
+## 2026-12-15 — fix(integration): re-verify Amber session dir and cover tenant binding
+8f28b3b
+## 2026-12-15 — fix(integration): harden Amber workspace symlink and tenant binding
+9a37429
+## 2026-12-15 — test(integration): cover Amber export tenant and path boundaries
+0fd0918
+## 2026-12-15 — feat(integration): add Amber governance export module
+9dadd19
+## 2026-12-15 — Merge pull request #15 from Bandersnatch0x/feat/spec-review-semantics
+531ff6a
+## 2026-12-15 — feat(spec): make in_review a real state with submitForReview
+0cf3039
+## 2026-12-15 — feat(spec): restrict rollback to active source statuses
+ce3dc2c
+## 2026-12-15 — Merge pull request #14 from Bandersnatch0x/fix/spec-tenant-conditions
+16cd69d
+## 2026-12-15 — fix(spec): remove duplicate hand-written tenant conditions
+54541cb
+## 2026-12-15 — Merge pull request #13 from Bandersnatch0x/fix/tenant-field-fill
+93d2388
 
 ---
 
@@ -91,5 +91,7 @@ a2f1d0a
 - **system-architecture** (design v1.1): 已批准 — 2026-04-29-v1.0-system-architecture.md
 - **agent-runtime-task-board** (design v1.0): 草稿 — 2026-04-30-v1.0-agent-runtime-task-board.md
 - **workflow-task-orchestration** (design v1.0): 草稿 — 2026-04-30-v1.0-workflow-task-orchestration.md
+- **amber-integration-summary** (proposal v1.0): 已与实现同步 — AMBER_INTEGRATION_SUMMARY.md
 - **designs-index** ( ):  — README.md
+- **amber-governance-integration** (proposal v0.2): 已与实现同步 — amber-governance-integration.md
 - **core-ai-engine** (design v1.0): draft — core-ai-engine.md
