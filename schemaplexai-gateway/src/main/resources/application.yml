@@ -41,6 +41,10 @@ spring:
           uri: http://localhost:8088
           predicates:
             - Path=/integration/**
+        - id: governance-route
+          uri: http://localhost:8088
+          predicates:
+            - Path=/governance/**
         - id: ops-route
           uri: http://localhost:8089
           predicates:
