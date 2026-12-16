@@ -8,10 +8,21 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("sf_tenant")
+@TableName(value = "sf_tenant", autoResultMap = true)
 public class SfTenant extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
+
+    // sf_tenant is a global table (see TenantLineInterceptor): these BaseEntity
+    // columns do not exist on it.
+    @TableField(exist = false)
+    private String tenantId;
+
+    @TableField(exist = false)
+    private Long createdBy;
+
+    @TableField(exist = false)
+    private Long updatedBy;
 
     @TableField("name")
     private String name;
@@ -19,7 +30,7 @@ public class SfTenant extends BaseEntity {
     @TableField("code")
     private String code;
 
-    @TableField("status")
+    @TableField(value = "status", typeHandler = TenantStatusTypeHandler.class)
     private Integer status;
 
     @TableField("config_json")

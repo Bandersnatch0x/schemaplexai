@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const crossLayerGatewayUrl = process.env.E2E_CROSS_LAYER_GATEWAY_URL || 'http://localhost:8080'
+const crossLayerTenantId = process.env.E2E_CROSS_LAYER_TENANT_ID || '910001'
 
 export default defineConfig({
   testDir: './e2e',
@@ -28,7 +29,11 @@ export default defineConfig({
     // Only the gated cross-layer spec talks to the gateway directly; default runs
     // keep .env.development unchanged so existing specs are unaffected.
     env: process.env.E2E_CROSS_LAYER === '1'
-      ? { ...(process.env as Record<string, string>), VITE_API_BASE_URL: crossLayerGatewayUrl }
+      ? {
+          ...(process.env as Record<string, string>),
+          VITE_API_BASE_URL: crossLayerGatewayUrl,
+          VITE_DEFAULT_TENANT_ID: crossLayerTenantId,
+        }
       : undefined,
   },
 })

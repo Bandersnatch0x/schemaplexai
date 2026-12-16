@@ -83,6 +83,18 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void filter_whitelistedTenantListPath_passesThroughWithoutToken() {
+        when(request.getURI()).thenReturn(java.net.URI.create("http://localhost/system/tenants"));
+        when(request.getHeaders()).thenReturn(new HttpHeaders());
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .verifyComplete();
+
+        verify(response, never()).setStatusCode(any());
+        verify(chain).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
     void filter_whitelistedSwaggerPath_passesThrough() {
         when(request.getURI()).thenReturn(java.net.URI.create("http://localhost/swagger-ui/index.html"));
         when(request.getHeaders()).thenReturn(new HttpHeaders());

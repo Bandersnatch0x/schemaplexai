@@ -73,42 +73,26 @@ function listFilesRecursive(dir: string): string[] {
 
 test.describe('Cross-layer E2E — UI login → gateway → system JWT → Amber export', () => {
   test.skip(!CROSS_LAYER_ENABLED, 'requires E2E_CROSS_LAYER=1 and scripts/e2e-cross-layer-env.sh up')
-  // index.html CSP is `connect-src 'self' ws: wss:`, which blocks the browser
-  // from calling the gateway on :8080 directly (and Vite only proxies /api,
-  // not /auth). Bypass CSP in this gated suite so the real UI can reach the
-  // gateway; recorded as a frontend defect rather than patched here.
-  test.use({ bypassCSP: true })
 
   test('UI login obtains a JWT via gateway/system, then exports an Amber session through the gateway', async ({ page, request }) => {
     let uiLoginStatus = 0
     let uiLoginBody: LoginEnvelope | undefined
 
-    // Recorded product gaps found while reading the real login contract:
-    // the login page submits only { username, password } (no tenant input /
-    // tenantId field), while gateway strips X-Tenant-Id on /auth/** and
-    // system requires tenantId in the login body (or the stripped header).
-    // Inject tenantId into the real outbound request so the browser flow
-    // still exercises the genuine UI -> gateway -> system JWT chain.
-    await page.route('**/auth/login', async (route) => {
-      const req = route.request()
-      if (req.method() !== 'POST') {
-        await route.continue()
-        return
-      }
-      const payload = JSON.parse(req.postData() || '{}') as Record<string, unknown>
-      const response = await route.fetch({
-        postData: JSON.stringify({ ...payload, tenantId: payload.tenantId ?? TENANT_ID }),
-      })
-      uiLoginStatus = response.status()
-      uiLoginBody = (await response.json()) as LoginEnvelope
-      await route.fulfill({ response })
-    })
-
     await page.goto('/login')
     await expect(page.getByTestId('login-page')).toBeVisible()
     await page.getByTestId('login-username').fill(USERNAME)
     await page.getByTestId('login-password').fill(PASSWORD)
+
+    // The real login page sends tenantId in the request body (configured via
+    // VITE_DEFAULT_TENANT_ID for this fixture tenant by playwright.config.ts).
+    const loginResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/auth/login') && response.request().method() === 'POST',
+    )
     await page.getByTestId('login-submit').click()
+    const loginResponse = await loginResponsePromise
+    uiLoginStatus = loginResponse.status()
+    uiLoginBody = (await loginResponse.json()) as LoginEnvelope
 
     // The login API call must have gone through the gateway to system.
     await expect.poll(() => uiLoginStatus, { timeout: 15000 }).toBe(200)
@@ -116,10 +100,6 @@ test.describe('Cross-layer E2E — UI login → gateway → system JWT → Amber
     expect(uiLoginBody?.data?.accessToken).toBeTruthy()
 
     // Success is asserted by the auth state the frontend actually persists.
-    // (getTenantList() afterwards hits system's SecurityConfig, which rejects
-    // every non-/auth request with 403 because no JWT auth filter exists, so
-    // the page shows an error toast instead of navigating to /cockpit; the
-    // token is already stored before that call.)
     await page.waitForFunction(
       (key) => Boolean(window.localStorage.getItem(key)),
       TOKEN_STORAGE_KEY,
@@ -136,6 +116,10 @@ test.describe('Cross-layer E2E — UI login → gateway → system JWT → Amber
       REFRESH_TOKEN_STORAGE_KEY,
     )
     expect(storedRefreshToken).toBe(uiLoginBody?.data?.refreshToken)
+
+    // The tenant list loads through the gateway/system JWT chain and the
+    // login page completes its navigation to the cockpit.
+    await expect(page).toHaveURL(/\/cockpit$/, { timeout: 15000 })
 
     // The stored token is a real JWT issued by system for this fixture user/tenant.
     const payload = decodeJwtPayload(storedToken as string)
