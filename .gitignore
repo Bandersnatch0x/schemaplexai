@@ -79,6 +79,9 @@ wiki/.qmd/
 **/test-results/
 **/playwright-report/
 
+# Cross-layer E2E runtime (logs, pids, Amber workspace exports)
+.e2e-runtime/
+
 # Frontend screenshot outputs
 .claude/outputs/.frontend-dirty
 .claude/outputs/screenshots/
