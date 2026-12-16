@@ -13,8 +13,11 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,6 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -153,5 +157,81 @@ class AmberExportControllerTest {
                 .andExpect(jsonPath("$.code").value(200));
 
         assertThat(TenantContextHolder.getTenantId()).isNull();
+    }
+
+    @Test
+    void generateReport_shouldReturnStructuredReportFromAmberCli210() throws Exception {
+        Path target = tempDir.toAbsolutePath().normalize();
+        AmberNextAction action = new AmberNextAction(
+                "lifecycle-verify", "medium", "why", "command", "outcome",
+                List.of("product-loop", "next-command"), "finding");
+        AmberGovernanceReport report = new AmberGovernanceReport(
+                target.toString(), "2026-12-16T00:00:00Z", "loop", "warn",
+                new AmberGovernanceScores(68, 100, 80, 90, 100, 86),
+                new AmberGovernanceSummary(0, 0, 5, 0, 0),
+                new AmberGovernanceReadiness("warn", List.of(), Map.of()),
+                Map.of(), Map.of(), null, Map.of(),
+                List.of(action), List.of(), List.of("warning-1"), "text");
+        when(governanceService.generateReport(target)).thenReturn(report);
+
+        mockMvc.perform(get("/governance/amber/report"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.decision").value("warn"))
+                .andExpect(jsonPath("$.data.scores.overall").value(86))
+                .andExpect(jsonPath("$.data.nextActions[0].id").value("lifecycle-verify"))
+                .andExpect(jsonPath("$.data.nextActions[0].blocks[0]").value("product-loop"));
+    }
+
+    @Test
+    void generateReport_shouldReturnErrorWhenCliInvocationFails() throws Exception {
+        Path target = tempDir.toAbsolutePath().normalize();
+        when(governanceService.generateReport(target))
+                .thenThrow(new IOException("Amber CLI exited with code 1: boom"));
+
+        mockMvc.perform(get("/governance/amber/report"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(500))
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.containsString("Report generation failed")));
+    }
+
+    @Test
+    void generateHandoffBundle_shouldReturnBundlePathAndWarnings() throws Exception {
+        Path target = tempDir.toAbsolutePath().normalize();
+        AmberHandoffBundleResult result = new AmberHandoffBundleResult(
+                tempDir.resolve(".amber/handoff/latest").toString(),
+                List.of("session-handoff.md is missing."));
+        when(governanceService.generateHandoffBundle(target)).thenReturn(result);
+
+        mockMvc.perform(post("/governance/amber/handoff-bundle"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.bundlePath").value(result.getBundlePath()))
+                .andExpect(jsonPath("$.data.warnings[0]").value("session-handoff.md is missing."));
+    }
+
+    @Test
+    void runDoctor_shouldReturnStructuredChecksAndFailures() throws Exception {
+        Path target = tempDir.toAbsolutePath().normalize();
+        AmberDoctorCheck failedCheck = new AmberDoctorCheck(
+                "Required harness files", false, "20 missing", "amber init --target .");
+        AmberDoctorCheck passedCheck = new AmberDoctorCheck(
+                "Artifact protocol version", true, "all match 2.1.0", null);
+        AmberDoctorResult result = new AmberDoctorResult(
+                target.toString(), Map.of("type", "unharnessed-target-repo"),
+                List.of(failedCheck, passedCheck),
+                List.of("Missing required file: AGENTS.md"), List.of());
+        when(governanceService.runDoctor(target)).thenReturn(result);
+
+        mockMvc.perform(get("/governance/amber/doctor"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.classification.type").value("unharnessed-target-repo"))
+                .andExpect(jsonPath("$.data.checks[0].name").value("Required harness files"))
+                .andExpect(jsonPath("$.data.checks[0].passed").value(false))
+                .andExpect(jsonPath("$.data.checks[0].remedy").value("amber init --target ."))
+                .andExpect(jsonPath("$.data.checks[1].passed").value(true))
+                .andExpect(jsonPath("$.data.errors[0]").value("Missing required file: AGENTS.md"));
     }
 }

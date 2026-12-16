@@ -1,0 +1,89 @@
+{
+  "target": "/workspace/demo",
+  "classification": {
+    "type": "unharnessed-target-repo",
+    "evidence": []
+  },
+  "checks": [
+    {
+      "name": "Required harness files",
+      "passed": false,
+      "detail": "20 missing",
+      "remedy": "amber init --target /workspace/demo"
+    },
+    {
+      "name": "feature_list.json",
+      "passed": false,
+      "detail": "Cannot read feature_list.json: File not found: /workspace/demo\\feature_list.json."
+    },
+    {
+      "name": "Continuous improvement state",
+      "passed": null,
+      "detail": "no state file — check skipped"
+    },
+    {
+      "name": "Wiki structure",
+      "passed": false,
+      "detail": "1 errors"
+    },
+    {
+      "name": "AGENTS.md → wiki routing",
+      "passed": false,
+      "detail": null
+    },
+    {
+      "name": "CLAUDE.md → wiki routing",
+      "passed": null,
+      "detail": "file not present — check skipped"
+    },
+    {
+      "name": "Verification command block",
+      "passed": false,
+      "detail": null
+    },
+    {
+      "name": "PROGRESS.md next action",
+      "passed": false,
+      "detail": null
+    },
+    {
+      "name": "Session handoff",
+      "passed": false,
+      "detail": "1 errors"
+    },
+    {
+      "name": "Artifact protocol version",
+      "passed": true,
+      "detail": "all versioned artifacts match 2.1.0"
+    }
+  ],
+  "errors": [
+    "Missing required file: AGENTS.md",
+    "Missing required file: CLAUDE.md",
+    "Missing required file: feature_list.json",
+    "Missing required file: PROGRESS.md",
+    "Missing required file: session-handoff.md",
+    "Missing required file: clean-state-checklist.md",
+    "Missing required file: evaluator-rubric.md",
+    "Missing required file: docs/wiki/index.md",
+    "Missing required file: docs/wiki/product/overview.md",
+    "Missing required file: docs/wiki/architecture/system-map.md",
+    "Missing required file: docs/wiki/engineering/runbook.md",
+    "Missing required file: docs/wiki/engineering/verification.md",
+    "Missing required file: docs/wiki/agent/amber.md",
+    "Missing required file: docs/wiki/agent/context-loadout.md",
+    "Missing required file: docs/wiki/agent/continuous-improvement.md",
+    "Missing required file: docs/wiki/agent/workflow-packets.md",
+    "Missing required file: routes/bugfix-quick.route.json",
+    "Missing required file: routes/feature-standard.route.json",
+    "Missing required file: routes/refactor-safe.route.json",
+    "Missing required file: docs/wiki/glossary.md",
+    "Cannot read feature_list.json: File not found: /workspace/demo\\feature_list.json.",
+    "docs/wiki directory is missing.",
+    "AGENTS.md does not route agents to docs/wiki.",
+    "docs/wiki/engineering/verification.md does not contain a verification command block.",
+    "PROGRESS.md does not contain a next action.",
+    "session-handoff.md is missing."
+  ],
+  "warnings": []
+}

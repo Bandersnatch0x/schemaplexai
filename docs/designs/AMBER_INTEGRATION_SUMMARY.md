@@ -148,12 +148,22 @@ Content-Type: application/json
 ```bash
 GET /governance/amber/report?workspaceRoot=/path/to/project
 
-# 返回:
+# 返回 (Result<AmberGovernanceReport>，对齐 amber-protocol 2.1.0):
 {
-  "readinessScore": "high",
-  "risks": [],
-  "nextActions": ["Add more test coverage"],
-  "evidence": {...}
+  "code": 200,
+  "message": "success",
+  "data": {
+    "decision": "warn",
+    "scores": {"governance": 68, "evidence": 100, "continuity": 80,
+               "safety": 90, "maintenance": 100, "overall": 86},
+    "readiness": {"decision": "warn", "findings": [], "sections": {}},
+    "nextActions": [{"id": "lifecycle-verify", "severity": "medium", "why": "...",
+                     "command": "...", "expectedOutcome": "...",
+                     "blocks": ["product-loop"], "finding": "..."}],
+    "errors": [],
+    "warnings": [],
+    "text": "Amber Governance Report: ..."
+  }
 }
 ```
 
@@ -162,8 +172,15 @@ GET /governance/amber/report?workspaceRoot=/path/to/project
 ```bash
 POST /governance/amber/handoff-bundle?workspaceRoot=/path/to/project
 
-# 返回:
-"/path/to/project/.amber/handoff/bundle-2026-09-01.zip"
+# 返回 (Result<AmberHandoffBundleResult>):
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "bundlePath": "/path/to/project/.amber/handoff/latest",
+    "warnings": ["session-handoff.md is missing."]
+  }
+}
 ```
 
 ### 4. 运行审计
@@ -321,8 +338,8 @@ Audit Summary:
 | AC-1 | 导出 manifest.json 符合 Amber schema | JSON Schema 验证通过 | ✅ 单元测试 |
 | AC-2 | timeline.jsonl 包含所有执行步骤 | 行数 = `sf_agent_execution_step` 记录数 | ✅ 单元测试 |
 | AC-3 | 导出后可被 Amber CLI 识别 | `amber audit --target .` 成功运行 | 📋 待集成测试 |
-| AC-4 | 治理报告返回 JSON 格式 | API 返回 `readinessScore` 字段 | 📋 待集成测试 |
-| AC-5 | handoff bundle 可下载并解压 | ZIP 文件完整性校验通过 | 📋 待集成测试 |
+| AC-4 | 治理报告返回 JSON 格式 | API 返回 `decision`/`scores`/`nextActions` 等 2.1.0 字段 | ✅ 真实 CLI 冒烟 |
+| AC-5 | handoff bundle 返回路径与告警 | 输出含 bundle 路径即成功（退出码 1 附 warnings） | ✅ 真实 CLI 冒烟 |
 | AC-6 | 单元测试覆盖率 ≥ 80% | `mvn test` 覆盖核心逻辑 | ✅ 已完成 |
 
 ---

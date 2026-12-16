@@ -128,25 +128,50 @@ node "$AMBER_CLI_PATH" governance report --target "<amber.workspace-root>/my-pro
 # 或通过 API（integration :8088，60s 超时）
 curl -X GET "http://localhost:8088/governance/amber/report?workspaceRoot=my-project"
 
-# 返回 Result<AmberGovernanceReport>，data 为 CLI 的 --json 输出解析结果：
+# 返回 Result<AmberGovernanceReport>，data 为 CLI 2.1.0 的 --json 输出解析结果：
 # {
 #   "code": 200,
 #   "message": "success",
 #   "data": {
-#     "readinessScore": "medium",
-#     "risks": [
-#       "Missing test evidence for stage 'verify'"
-#     ],
+#     "target": "<解析后的工作空间目录>",
+#     "generatedAt": "2026-12-16T08:53:15.571Z",
+#     "productValueLoop": "Assess repo -> Score risks -> ...",
+#     "decision": "warn",
+#     "scores": {
+#       "governance": 68, "evidence": 100, "continuity": 80,
+#       "safety": 90, "maintenance": 100, "overall": 86
+#     },
+#     "summary": {
+#       "features": 0, "featureEvidence": 0, "readinessFindings": 5,
+#       "staleDocs": 0, "maintenanceErrors": 0
+#     },
+#     "readiness": {
+#       "decision": "warn",
+#       "findings": [
+#         {"severity": "warning", "id": "missing-governance-doc",
+#          "message": "Governance document is missing: .amber/governance/POLICY.md",
+#          "file": ".amber/governance/POLICY.md"}
+#       ],
+#       "sections": {...}
+#     },
+#     "maintenance": {...},
+#     "workflowEffectiveness": {...},
+#     "memoryChannelMix": null,
+#     "attemptMetrics": {...},
 #     "nextActions": [
-#       "Run full test suite and record evidence"
+#       {"id": "lifecycle-verify", "severity": "medium", "why": "...",
+#        "command": "node scripts/amber.js session verify ...",
+#        "expectedOutcome": "...", "blocks": ["product-loop", "next-command"],
+#        "finding": "Record session verification"}
 #     ],
-#     "evidence": {...},
-#     "metadata": {...}
+#     "errors": [],
+#     "warnings": ["Governance document is missing: .amber/governance/POLICY.md"],
+#     "text": "Amber Governance Report: ..."
 #   }
 # }
 ```
 
-> 报告字段值由 Amber CLI 输出决定；以上为结构示意，不是真实 CLI 运行结果。
+> 字段与 amber-protocol 2.1.0 `governance report --json` 对齐（`nextActions` 为对象数组）。
 
 ## 典型工作流
 
@@ -199,15 +224,20 @@ curl -X POST "http://localhost:8088/governance/amber/export/200?workspaceRoot=my
 # 2. 生成 handoff bundle（60s 超时）
 curl -X POST "http://localhost:8088/governance/amber/handoff-bundle?workspaceRoot=my-project"
 
-# 返回 Result<String>，data 为 CLI 报出的 bundle 路径（经校验位于 amber.workspace-root 内）：
+# 返回 Result<AmberHandoffBundleResult>，data.bundlePath 为 CLI 报出的 bundle 目录
+# （经校验位于 amber.workspace-root 内），data.warnings 为未阻止写出 bundle 的检查失败项：
 # {
 #   "code": 200,
 #   "message": "success",
-#   "data": "<amber.workspace-root>/my-project/.amber/handoff/bundle-....zip"
+#   "data": {
+#     "bundlePath": "<amber.workspace-root>/my-project/.amber/handoff/latest",
+#     "warnings": ["session-handoff.md is missing."]
+#   }
 # }
 
-# 该端点返回的是路径字符串而非 ZIP 文件流；请按返回路径读取/复制文件。
-# bundle 内容与格式由 Amber CLI 的 handoff bundle 决定（未在真实 CLI 下验证）。
+# CLI 2.1.0 在缺少 session-handoff.md 等检查项时会写出 bundle 但以退出码 1 结束，
+# 集成仍视为成功并把未通过的检查项放入 warnings。
+# 该端点返回的是 bundle 目录路径而非 ZIP 文件流；请按返回路径读取/复制文件。
 ```
 
 ### 工作流 4: 审计与自检
@@ -215,10 +245,25 @@ curl -X POST "http://localhost:8088/governance/amber/handoff-bundle?workspaceRoo
 ```bash
 # 运行 audit（CLI: audit --target <dir> --summary，30s 超时）
 curl -X GET "http://localhost:8088/governance/amber/audit?workspaceRoot=my-project"
+# 返回 Result<String>，data 为 CLI 合并后的原始文本输出
 
-# 运行 doctor（CLI: doctor --target <dir>，30s 超时）
+# 运行 doctor（CLI: doctor --target <dir> --json，30s 超时）
 curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=my-project"
-# 两者 data 均为 CLI 合并后的原始文本输出，格式由 Amber CLI 决定
+# 返回 Result<AmberDoctorResult>，CLI 退出码 1（存在 FAIL 检查项）仍正常返回：
+# {
+#   "code": 200,
+#   "message": "success",
+#   "data": {
+#     "target": "<解析后的工作空间目录>",
+#     "classification": {"type": "unharnessed-target-repo", "evidence": []},
+#     "checks": [
+#       {"name": "Required harness files", "passed": false, "detail": "20 missing",
+#        "remedy": "amber init --target ..."}
+#     ],
+#     "errors": ["Missing required file: AGENTS.md", "..."],
+#     "warnings": []
+#   }
+# }
 ```
 
 ## 前端集成示例

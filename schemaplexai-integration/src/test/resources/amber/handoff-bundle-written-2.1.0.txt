@@ -1,0 +1,6 @@
+Target: {{WORKSPACE}}
+Handoff bundle written: {{WORKSPACE}}/.amber/handoff/latest
+Files: 7
+Readiness score: 86/100 (warn)
+Errors: 1
+  - session-handoff.md is missing.

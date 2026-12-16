@@ -60,13 +60,13 @@ agent-engine 的实体与 Mapper。
 ```
 
 ### 2. AmberGovernanceService
-调用外部 Amber CLI 进行治理分析。
+调用外部 Amber CLI 进行治理分析（对齐 amber-protocol 2.1.0 的输出格式与退出码语义）。
 
 支持的命令：
-- `governance report` - 生成治理报告（readiness, risks, next actions）
-- `handoff bundle` - 生成移交包
-- `audit` - 审计元数据完整性
-- `doctor` - 验证 Amber 安装
+- `governance report --json` - 生成治理报告（`decision` / `scores` / `readiness` / `nextActions` 对象数组）
+- `handoff bundle` - 生成移交包；CLI 写出 bundle 但检查项未过（退出码 1）时仍视为成功并附带 `warnings`
+- `audit --summary` - 审计元数据完整性（原始文本）
+- `doctor --json` - 返回结构化检查结果（`checks` / `errors` FAIL 列表 / `warnings`），退出码 1 属于正常检查结果
 
 ### 3. AmberExportController
 REST API 端点（integration 服务，默认端口 8088）。
@@ -164,18 +164,23 @@ curl -X POST "http://localhost:8080/integration/governance/amber/export/12345?wo
 # 在导出后，调用 Amber CLI 分析
 curl -X GET "http://localhost:8088/governance/amber/report?workspaceRoot=demo-project"
 
-# 返回:
+# 返回 Result<AmberGovernanceReport>，data 为 CLI 2.1.0 --json 输出（节选）：
 # {
-#   "readinessScore": "medium",
-#   "risks": [
-#     "Missing test evidence for stage 'verify'",
-#     "No documented rollback procedure"
-#   ],
+#   "decision": "warn",
+#   "scores": {
+#     "governance": 68, "evidence": 100, "continuity": 80,
+#     "safety": 90, "maintenance": 100, "overall": 86
+#   },
+#   "readiness": {"decision": "warn", "findings": [...], "sections": {...}},
 #   "nextActions": [
-#     "Run full test suite and record evidence",
-#     "Document rollback steps in wiki"
+#     {"id": "lifecycle-verify", "severity": "medium", "why": "...",
+#      "command": "node scripts/amber.js session verify ...",
+#      "expectedOutcome": "...", "blocks": ["product-loop", "next-command"],
+#      "finding": "Record session verification"}
 #   ],
-#   "evidence": {...}
+#   "errors": [],
+#   "warnings": ["..."],
+#   "text": "Amber Governance Report: ..."
 # }
 ```
 
@@ -185,15 +190,15 @@ curl -X GET "http://localhost:8088/governance/amber/report?workspaceRoot=demo-pr
 # 生成移交包
 curl -X POST "http://localhost:8088/governance/amber/handoff-bundle?workspaceRoot=demo-project"
 
-# 返回:
-# "/path/to/project/.amber/handoff/bundle-2026-09-01.zip"
+# 返回 Result<AmberHandoffBundleResult>:
+# {
+#   "bundlePath": "<amber.workspace-root>/demo-project/.amber/handoff/latest",
+#   "warnings": ["session-handoff.md is missing."]
+# }
 
-# Bundle 包含:
-#   - .amber/sessions/ (所有会话记录)
-#   - CONTEXT.md (领域知识)
-#   - docs/adr/ (架构决策)
-#   - feature_list.json (特性清单)
-#   - 治理报告
+# CLI 2.1.0 在检查项未通过时仍写出 bundle（退出码 1），集成视为成功并附带 warnings。
+# Bundle 包含 session-summary.md / next-actions.md / risks.md / recovery-commands.md /
+# verification-evidence.md / README.md / manifest.json。
 ```
 
 ### 场景四：运行审计
@@ -208,6 +213,18 @@ curl -X GET "http://localhost:8088/governance/amber/audit?workspaceRoot=demo-pro
 #   ✓ 3 sessions found
 #   ✓ All manifests valid
 #   ⚠ Warning: 1 session missing evidence
+
+# 运行 doctor（CLI: doctor --target <dir> --json）
+curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=demo-project"
+
+# 返回 Result<AmberDoctorResult>，CLI 退出码 1（存在 FAIL 检查项）仍正常返回：
+# {
+#   "classification": {"type": "unharnessed-target-repo", "evidence": []},
+#   "checks": [{"name": "Required harness files", "passed": false, "detail": "20 missing",
+#               "remedy": "amber init --target ..."}],
+#   "errors": ["Missing required file: AGENTS.md", "..."],
+#   "warnings": []
+# }
 ```
 
 ## 与前端集成

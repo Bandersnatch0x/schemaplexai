@@ -312,7 +312,7 @@ public class AmberGovernanceExporter {
 
 ### 3.2 Amber 治理分析服务
 
-`AmberGovernanceService` 通过独立进程调用 Amber CLI，所有目标路径先经 `AmberWorkspaceGuard.assertWithinRoot` 校验：
+`AmberGovernanceService` 通过可替换的 `AmberCliRunner`（默认 `ProcessAmberCliRunner`）调用 Amber CLI，所有目标路径先经 `AmberWorkspaceGuard.assertWithinRoot` 校验。`AmberCliRunner` 只返回退出码与合并输出，不把非零退出码一律视为失败；由各子命令按 amber-protocol 2.1.0 的退出码语义判定：
 
 ```java
 package com.schemaplexai.integration.amber;
@@ -324,53 +324,57 @@ public class AmberGovernanceService {
 
     private final ObjectMapper objectMapper;
     private final AmberWorkspaceGuard workspaceGuard;
+    private final AmberCliRunner cliRunner;
 
     public AmberGovernanceReport generateReport(Path workspaceRoot) throws IOException, InterruptedException {
         Path target = workspaceGuard.assertWithinRoot(workspaceRoot);
-        String output = invokeCli(60, "governance", "report", "--target", target.toString(), "--json");
-        return objectMapper.readValue(output, AmberGovernanceReport.class);
+        AmberCliRunner.CliResult result = cliRunner.run(60, "governance", "report",
+                "--target", target.toString(), "--json");
+        // exitCode 0/1 且输出可解析为结构化报告时返回（未识别字段忽略）
+        return parseReport(result);
     }
 
-    public Path generateHandoffBundle(Path workspaceRoot) throws IOException, InterruptedException {
+    public AmberHandoffBundleResult generateHandoffBundle(Path workspaceRoot)
+            throws IOException, InterruptedException {
         Path target = workspaceGuard.assertWithinRoot(workspaceRoot);
-        String output = invokeCli(60, "handoff", "bundle", "--target", target.toString());
-        int prefixIndex = output.indexOf("Handoff bundle created: ");
-        if (prefixIndex < 0) {
-            throw new IOException("Failed to parse bundle path from output: " + output);
-        }
-        String pathText = output.substring(prefixIndex + "Handoff bundle created: ".length())
-                .replaceAll("\u001B\\[[;\\d]*m", "")   // 去掉 ANSI 颜色码
-                .trim();
-        return workspaceGuard.assertWithinRoot(Path.of(pathText));
+        AmberCliRunner.CliResult result = cliRunner.run(60, "handoff", "bundle",
+                "--target", target.toString());
+        // 兼容 "Handoff bundle written: <path>" 与 "Handoff bundle created: <path>"
+        // 只要输出含 bundle 路径（即使 exitCode=1，bundle 已写出），即视为成功；
+        // CLI 输出 Errors/Warnings 段中的条目作为 warnings 返回
+        return parseHandoffBundle(result);
     }
 
     public String runAudit(Path workspaceRoot) throws IOException, InterruptedException {
         Path target = workspaceGuard.assertWithinRoot(workspaceRoot);
-        return invokeCli(30, "audit", "--target", target.toString(), "--summary");
+        AmberCliRunner.CliResult result = cliRunner.run(30, "audit",
+                "--target", target.toString(), "--summary");
+        // audit 仅在 exitCode=0 时视为成功，返回原始文本
+        if (result.exitCode() != 0) {
+            throw new IOException("Amber CLI exited with code " + result.exitCode() + ": " + result.output());
+        }
+        return result.output();
     }
 
-    public String runDoctor(Path workspaceRoot) throws IOException, InterruptedException {
+    public AmberDoctorResult runDoctor(Path workspaceRoot) throws IOException, InterruptedException {
         Path target = workspaceGuard.assertWithinRoot(workspaceRoot);
-        return invokeCli(30, "doctor", "--target", target.toString());
+        AmberCliRunner.CliResult result = cliRunner.run(30, "doctor",
+                "--target", target.toString(), "--json");
+        // exitCode 1 + 结构化 JSON 为正常检查结果（错误列表在 errors 中）；
+        // 仅进程崩溃/无输出/非结构化输出才视为调用失败
+        return parseDoctor(result);
     }
-
-    // invokeCli(timeoutSeconds, args...) 行为：
-    // - 命令：node <amberCliPath()> <args...>
-    // - redirectErrorStream(true)，输出重定向到临时文件后再读取（避免管道缓冲区阻塞）
-    // - 超时：destroyForcibly() 并抛出 IOException("Amber CLI timed out after {N}s")
-    // - 退出码非 0：抛出 IOException("Amber CLI exited with code ...: <output>")
-    // - amberCliPath(): 环境变量 AMBER_CLI_PATH（非空时使用），否则 "scripts/amber.js"
 }
 ```
 
-| CLI 子命令 | 调用参数 | 超时 | 返回处理 |
-|-----------|---------|------|---------|
-| `governance report` | `governance report --target <dir> --json` | 60s | 将 CLI 的 JSON 输出反序列化为 `AmberGovernanceReport` |
-| `handoff bundle` | `handoff bundle --target <dir>` | 60s | 解析 `Handoff bundle created: <path>`（去 ANSI 转义），并校验路径位于 `amber.workspace-root` 内 |
-| `audit` | `audit --target <dir> --summary` | 30s | 返回合并后的原始文本输出 |
-| `doctor` | `doctor --target <dir>` | 30s | 返回合并后的原始文本输出 |
+| CLI 子命令 | 调用参数 | 超时 | 退出码与输出处理 | 返回类型 |
+|-----------|---------|------|-----------------|---------|
+| `governance report` | `governance report --target <dir> --json` | 60s | 退出码 0/1 且输出可解析为报告 JSON 时正常返回；退出码 >1、非 JSON/非报告结构时抛 `IOException` | `Result<AmberGovernanceReport>`（字段对齐 2.1.0：`decision`/`scores`/`summary`/`readiness`/`nextActions`(对象数组)/`errors`/`warnings`/`text` 等） |
+| `handoff bundle` | `handoff bundle --target <dir>` | 60s | 解析 `Handoff bundle written: <path>` 或 `Handoff bundle created: <path>`（去 ANSI 转义，仅取该行）；输出含路径即成功（退出码 1 表示检查项未过但 bundle 已写出），`Errors`/`Warnings` 段条目作为 `warnings` 返回；无路径或退出码 >1 时抛 `IOException`；路径须位于 `amber.workspace-root` 内 | `Result<AmberHandoffBundleResult>`（`bundlePath` + `warnings`） |
+| `audit` | `audit --target <dir> --summary` | 30s | 退出码非 0 抛 `IOException`；返回合并后的原始文本输出 | `Result<String>` |
+| `doctor` | `doctor --target <dir> --json` | 30s | 退出码 0/1 且输出为结构化检查结果 JSON 时正常返回（失败项在 `checks[].passed=false` 与 `errors[]`）；空输出、崩溃非 JSON 输出或退出码 >1 时抛 `IOException` | `Result<AmberDoctorResult>`（`target`/`classification`/`checks`/`errors`/`warnings`） |
 
-> 说明：命令行中的 `node` 可执行文件与 Amber CLI 路径都由服务端决定；`workspaceRoot` 只能选中 `amber.workspace-root` 内的目录。CLI 输出格式（如 `Handoff bundle created:` 前缀）与 `--json` 字段是对 Amber CLI 的假设，未在真实 Amber CLI 下验证（见第七章）。
+> 说明：命令行中的 `node` 可执行文件与 Amber CLI 路径都由服务端决定（`AMBER_CLI_PATH` 环境变量或默认 `scripts/amber.js`）；`workspaceRoot` 只能选中 `amber.workspace-root` 内的目录。以上输出格式与退出码语义已按 amber-protocol 2.1.0 真实 CLI 对齐，并以真实 CLI 输出（脱敏）作为测试 fixture（见第七章）。
 
 ### 3.3 REST API
 
@@ -420,16 +424,16 @@ public class AmberExportController {
             @RequestParam(required = false) String workspaceRoot) { /* 同上，调用 governanceService.generateReport */ }
 
     @PostMapping("/handoff-bundle")
-    public Result<String> generateHandoffBundle(
-            @RequestParam(required = false) String workspaceRoot) { /* 返回 bundle 路径字符串 */ }
+    public Result<AmberHandoffBundleResult> generateHandoffBundle(
+            @RequestParam(required = false) String workspaceRoot) { /* 返回 bundlePath 与 warnings */ }
 
     @GetMapping("/audit")
     public Result<String> runAudit(
             @RequestParam(required = false) String workspaceRoot) { /* 返回 audit 文本 */ }
 
     @GetMapping("/doctor")
-    public Result<String> runDoctor(
-            @RequestParam(required = false) String workspaceRoot) { /* 返回 doctor 文本 */ }
+    public Result<AmberDoctorResult> runDoctor(
+            @RequestParam(required = false) String workspaceRoot) { /* 返回结构化 doctor 检查结果 */ }
 }
 ```
 
@@ -437,9 +441,9 @@ public class AmberExportController {
 |------|------|---------|------|------|
 | `/governance/amber/export/{executionId}` | POST | 路径参数 `executionId`；可选查询参数 `workspaceRoot`；可选请求头 `X-Tenant-Id` | `Result<AmberExportResult>` | 导出执行记录；需要租户上下文 |
 | `/governance/amber/report` | GET | 可选 `workspaceRoot` | `Result<AmberGovernanceReport>` | 调用 Amber CLI `governance report --json` |
-| `/governance/amber/handoff-bundle` | POST | 可选 `workspaceRoot` | `Result<String>` | 生成 handoff bundle，`data` 为 bundle 路径 |
+| `/governance/amber/handoff-bundle` | POST | 可选 `workspaceRoot` | `Result<AmberHandoffBundleResult>` | 生成 handoff bundle，`data.bundlePath` 为 bundle 路径，`data.warnings` 为检查项未过时的告警 |
 | `/governance/amber/audit` | GET | 可选 `workspaceRoot` | `Result<String>` | 调用 `audit --summary`，返回原始文本 |
-| `/governance/amber/doctor` | GET | 可选 `workspaceRoot` | `Result<String>` | 调用 `doctor`，返回原始文本 |
+| `/governance/amber/doctor` | GET | 可选 `workspaceRoot` | `Result<AmberDoctorResult>` | 调用 `doctor --json`，返回 `checks`/`errors`/`warnings` 结构化检查结果 |
 
 **请求头与租户绑定（导出端点）**：
 - `CommonConstants.HEADER_TENANT_ID` 即 `X-Tenant-Id`。
@@ -506,12 +510,39 @@ public class AmberTimelineEvent {
 }
 
 @Data @NoArgsConstructor @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AmberGovernanceReport {
-    private String readinessScore;  // low | medium | high
-    private List<String> risks;
-    private List<String> nextActions;
-    private Map<String, Object> evidence;
-    private Map<String, Object> metadata;
+    private String target;
+    private String generatedAt;
+    private String productValueLoop;
+    private String decision;                      // ready | warn | block
+    private AmberGovernanceScores scores;         // governance/evidence/continuity/safety/maintenance/overall
+    private AmberGovernanceSummary summary;       // features/featureEvidence/readinessFindings/staleDocs/maintenanceErrors
+    private AmberGovernanceReadiness readiness;   // decision/findings[]/sections
+    private Map<String, Object> maintenance;
+    private Map<String, Object> workflowEffectiveness;
+    private Map<String, Object> memoryChannelMix;
+    private Map<String, Object> attemptMetrics;
+    private List<AmberNextAction> nextActions;    // 对象数组: id/severity/why/command/expectedOutcome/blocks/finding
+    private List<String> errors;
+    private List<String> warnings;
+    private String text;
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+public class AmberHandoffBundleResult {
+    private String bundlePath;
+    private List<String> warnings;
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class AmberDoctorResult {
+    private String target;
+    private Map<String, Object> classification;
+    private List<AmberDoctorCheck> checks;   // name/passed(Boolean, null=skipped)/detail/remedy
+    private List<String> errors;
+    private List<String> warnings;
 }
 
 @Data @NoArgsConstructor @AllArgsConstructor
@@ -584,23 +615,47 @@ curl -X GET "http://localhost:8088/governance/amber/report?workspaceRoot=demo-pr
 # 等价的手动 CLI 调用（需要 Amber CLI 已安装；工作目录与脚本路径以实际安装为准）
 node "$AMBER_CLI_PATH" governance report --target <解析后的工作空间目录> --json
 
-# 返回 Result<AmberGovernanceReport>，data 为 CLI 的 --json 输出：
+# 返回 Result<AmberGovernanceReport>，data 为 CLI 2.1.0 的 --json 输出：
 # {
-#   "readinessScore": "medium",
-#   "risks": [
-#     "Missing test evidence for stage 'verify'",
-#     "No documented rollback procedure"
-#   ],
+#   "target": "<解析后的工作空间目录>",
+#   "generatedAt": "2026-12-16T08:53:15.571Z",
+#   "decision": "warn",
+#   "scores": {
+#     "governance": 68, "evidence": 100, "continuity": 80,
+#     "safety": 90, "maintenance": 100, "overall": 86
+#   },
+#   "summary": {
+#     "features": 0, "featureEvidence": 0, "readinessFindings": 5,
+#     "staleDocs": 0, "maintenanceErrors": 0
+#   },
+#   "readiness": {
+#     "decision": "warn",
+#     "findings": [
+#       {"severity": "warning", "id": "missing-governance-doc",
+#        "message": "Governance document is missing: .amber/governance/POLICY.md",
+#        "file": ".amber/governance/POLICY.md"}
+#     ],
+#     "sections": {"policy": {...}, "docs": {...}, "evidence": {...}}
+#   },
+#   "maintenance": {...},
+#   "workflowEffectiveness": {...},
+#   "memoryChannelMix": null,
+#   "attemptMetrics": {...},
 #   "nextActions": [
-#     "Run full test suite and record evidence",
-#     "Document rollback steps in wiki"
+#     {"id": "lifecycle-verify", "severity": "medium",
+#      "why": "the session has no verification evidence yet.",
+#      "command": "node scripts/amber.js session verify ...",
+#      "expectedOutcome": "Lifecycle advances past: Record session verification.",
+#      "blocks": ["product-loop", "next-command"],
+#      "finding": "Record session verification"}
 #   ],
-#   "evidence": {...},
-#   "metadata": {...}
+#   "errors": [],
+#   "warnings": ["Governance document is missing: .amber/governance/POLICY.md"],
+#   "text": "Amber Governance Report: ..."
 # }
 ```
 
-> 以上报告内容仅示意结构；实际字段值由 Amber CLI 输出决定，集成仅做 JSON 反序列化。
+> 字段与 amber-protocol 2.1.0 `governance report --json` 对齐；`nextActions` 为结构化对象数组而非字符串数组，未识别的新增字段会被忽略。
 
 ### 4.3 场景三：生成 handoff bundle
 
@@ -608,26 +663,46 @@ node "$AMBER_CLI_PATH" governance report --target <解析后的工作空间目�
 # 生成移交包（integration :8088）
 curl -X POST "http://localhost:8088/governance/amber/handoff-bundle?workspaceRoot=demo-project"
 
-# 返回 Result<String>，data 为 CLI 解析出的 bundle 路径（必须位于 amber.workspace-root 内）：
+# 返回 Result<AmberHandoffBundleResult>，data.bundlePath 为 CLI 解析出的 bundle 目录
+# （必须位于 amber.workspace-root 内），data.warnings 为未阻止 bundle 写出的检查失败项：
 # {
 #   "code": 200,
 #   "message": "success",
-#   "data": "<amber.workspace-root>/demo-project/.amber/handoff/bundle-....zip"
+#   "data": {
+#     "bundlePath": "<amber.workspace-root>/demo-project/.amber/handoff/latest",
+#     "warnings": ["session-handoff.md is missing."]
+#   }
 # }
 ```
 
-- 该端点返回的是 bundle 路径字符串，不是 ZIP 文件流；需要下载时由调用方按路径读取。
-- bundle 内容由 Amber CLI 的 `handoff bundle` 决定（集成侧只透传并校验路径），未在真实 CLI 下验证其内容清单。
+- CLI 2.1.0 在 workspace 缺少 `session-handoff.md` 等检查项时仍会写出 bundle（7 个文件）并以退出码 1 结束；集成按「bundle 已写出即成功，未通过检查项作为 `warnings`」处理。
+- 兼容 CLI 输出前缀 `Handoff bundle written:`（2.1.0 当前前缀）与 `Handoff bundle created:`（旧前缀）。
+- 该端点返回的是 bundle 目录路径，不是 ZIP 文件流；需要下载时由调用方按路径读取。
 
 ### 4.4 场景四：审计与自检
 
 ```bash
 # 运行审计（CLI: audit --target <dir> --summary，30s 超时）
 curl -X GET "http://localhost:8088/governance/amber/audit?workspaceRoot=demo-project"
+# 返回 Result<String>，data 为 CLI 合并后的原始文本输出
 
-# 运行 doctor（CLI: doctor --target <dir>，30s 超时）
+# 运行 doctor（CLI: doctor --target <dir> --json，30s 超时）
 curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=demo-project"
-# 返回 Result<String>，data 为 CLI 合并后的原始文本输出（格式由 Amber CLI 决定）
+# 返回 Result<AmberDoctorResult>，CLI 退出码 1 且结构化输出正常返回：
+# {
+#   "code": 200,
+#   "message": "success",
+#   "data": {
+#     "target": "<解析后的工作空间目录>",
+#     "classification": {"type": "unharnessed-target-repo", "evidence": []},
+#     "checks": [
+#       {"name": "Required harness files", "passed": false, "detail": "20 missing",
+#        "remedy": "amber init --target ..."}
+#     ],
+#     "errors": ["Missing required file: AGENTS.md", "..."],
+#     "warnings": []
+#   }
+# }
 ```
 
 ---
@@ -642,7 +717,7 @@ curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=demo-pr
 - [x] 实现 `AmberExecutionMapper` 只读查询与 `AmberWorkspaceGuard` 路径守卫
 - [x] 单元测试：Mockito mock Mapper + `@TempDir`，验证导出 JSON 结构与路径/租户拒绝（`AmberGovernanceExporterTest`、`AmberWorkspaceGuardTest`、`AmberExportControllerTest`）
 
-### Phase 2: CLI 集成（代码已完成，真实环境未验证）
+### Phase 2: CLI 集成（已对齐 amber-protocol 2.1.0 输出与退出码语义）
 
 - [x] 实现 `AmberGovernanceService`
 - [x] 调用 `governance report --target <dir> --json`
@@ -689,7 +764,7 @@ curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=demo-pr
 | 目录逃逸 / 符号链接 | 高 | `AmberWorkspaceGuard`：规范化 + 根前缀校验 + 拒绝符号链接分量 + 已存在路径段真实路径校验；会话目录名清理非法字符 |
 | 租户越权 / 头伪造 | 高 | 查询显式 `tenant_id = #{tenantId}` 与 `deleted = 0`；控制器绑定 `X-Tenant-Id` 并拒绝与已有上下文冲突；控制器不验 JWT，依赖网络隔离或网关剥离客户端头并按 JWT 注入；当前网关无 `/governance/**` 路由（仅 `/integration/**`） |
 | 端点无内建鉴权 | 高 | integration 未配置 Spring Security；不得公网直连 8088，应在受信网络内或经网关路由暴露 |
-| 真实环境未验证 | 中 | 现有验证仅为 Mockito 单元测试；上线前需在真实 PostgreSQL 数据与真实 Amber CLI 下补集成验证 |
+| 真实环境未验证 | 中 | 已对 amber-protocol 2.1.0 真实 CLI 做四端点冒烟（audit/report/handoff-bundle/doctor）；仍未连真实 PostgreSQL 数据，上线前需补数据侧集成验证 |
 
 ---
 
@@ -700,13 +775,13 @@ curl -X GET "http://localhost:8088/governance/amber/doctor?workspaceRoot=demo-pr
 | AC-1 | `manifest.json` 包含 `sessionId`/`routeName`/`goal`/`status`/`currentStage`/`startedAt`/`completedAt`/`metadata` 字段且结构与映射符合 3.1/3.4 | 单元测试断言字段与映射（Mockito） | 单测覆盖；未对真实 Amber JSON Schema 验证 |
 | AC-2 | `timeline.jsonl` 行数 = 该 execution 在 `sf_agent_execution_log`（同租户、`deleted = 0`）中的记录数 | 单元测试 mock 日志行并断言行数/事件字段 | 单测覆盖；未连真实库 |
 | AC-3 | `evidence/summary.md` 生成；存在最新快照时生成 `evidence/final-output.json` | 单元测试断言目录与文件存在/不存在 | 单测覆盖；未连真实库 |
-| AC-4 | `GET /governance/amber/report` 返回 `Result<AmberGovernanceReport>`，正确解析 CLI `--json` 输出 | 需真实 Amber CLI | **未验证** |
-| AC-5 | `POST /governance/amber/handoff-bundle` 返回位于 `amber.workspace-root` 内的 bundle 路径 | 需真实 Amber CLI | **未验证** |
+| AC-4 | `GET /governance/amber/report` 返回 `Result<AmberGovernanceReport>`，正确解析 CLI `--json` 输出 | 真实 CLI fixture 单测 + 真实 CLI 冒烟 | **已验证（amber-protocol 2.1.0）** |
+| AC-5 | `POST /governance/amber/handoff-bundle` 返回位于 `amber.workspace-root` 内的 bundle 路径；退出码 1 但 bundle 已写出时成功并附 warnings | 真实 CLI fixture 单测 + 真实 CLI 冒烟 | **已验证（amber-protocol 2.1.0）** |
 | AC-6 | `..` 逃逸、根外绝对路径、路径中符号链接分量被拒绝；会话目录名不逃逸 | `AmberWorkspaceGuardTest` 单测 | 单测覆盖（符号链接用例在环境不支持时跳过） |
 | AC-7 | 缺少租户/非数字租户被拒绝；`X-Tenant-Id` 与已有上下文冲突返回 400；SQL 显式带 `tenant_id` 与 `deleted = 0` | `AmberGovernanceExporterTest`、`AmberExportControllerTest` | 单测覆盖；未连真实库 |
 | AC-8 | 只读：Mapper 仅 `@Select`，不写库 | 代码审查 | 已核对 |
 
-> 验证声明：当前仓库内对 Amber 集成的自动化验证只有 3 个单元测试类（Mockito mock Mapper + 临时目录），共 20 个用例（2026-12-15 运行通过：`AmberExportControllerTest` 2、`AmberGovernanceExporterTest` 8、`AmberWorkspaceGuardTest` 10）。**没有**针对真实 PostgreSQL 三张表的数据验证，也**没有**在真实 Amber CLI 下运行过 `governance report` / `handoff bundle` / `audit` / `doctor`。
+> 验证声明：当前仓库内对 Amber 集成的自动化验证包含 `AmberGovernanceServiceTest`（基于真实 CLI 2.1.0 输出 fixture 的解析与退出码语义）、`AmberExportControllerTest`、`AmberGovernanceExporterTest` 与 `AmberWorkspaceGuardTest`。2026-12-16 在 amber-protocol 2.1.0 真实 CLI 下完成四个端点冒烟：`audit` 正常返回、`report` 返回真实结构化 JSON、`handoff-bundle` 返回成功并附带 warning、`doctor` 返回结构化 FAIL 列表。**没有**针对真实 PostgreSQL 三张表的数据验证。
 
 ---
 
