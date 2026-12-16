@@ -43,6 +43,12 @@ jwt:
   expiration: 86400000
   refresh-expiration: 604800000
 
+integration:
+  gateway:
+    # Shared secret injected by the gateway as X-Gateway-Trust-Token.
+    # Empty (default) rejects every request carrying X-Tenant-Id.
+    trust-token: ${INTEGRATION_GATEWAY_TRUST_TOKEN:}
+
 logging:
   level:
     com.schemaplexai.system: DEBUG

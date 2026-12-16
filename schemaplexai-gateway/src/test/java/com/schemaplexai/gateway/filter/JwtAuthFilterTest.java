@@ -229,6 +229,31 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void filter_validTokenToSystem_injectsGatewayTrustTokenWhenConfigured() {
+        ReflectionTestUtils.setField(filter, "gatewayTrustToken", "shared-secret");
+        when(request.getURI()).thenReturn(java.net.URI.create("http://localhost/system/users"));
+
+        SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        String validToken = Jwts.builder()
+                .subject("user-123")
+                .claim("tenantId", "tenant-456")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600_000))
+                .signWith(key)
+                .compact();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(CommonConstants.HEADER_AUTHORIZATION, CommonConstants.TOKEN_PREFIX + validToken);
+        when(request.getHeaders()).thenReturn(headers);
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .verifyComplete();
+
+        verify(requestBuilder).header(CommonConstants.HEADER_GATEWAY_TRUST_TOKEN, "shared-secret");
+        verify(chain).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
     void filter_validTokenToNonTrustedPath_doesNotInjectGatewayTrustToken() {
         ReflectionTestUtils.setField(filter, "gatewayTrustToken", "shared-secret");
         when(request.getURI()).thenReturn(java.net.URI.create("http://localhost/agent/execute"));
