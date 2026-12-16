@@ -4,7 +4,7 @@ import com.schemaplexai.agent.engine.entity.SfAgentExecution;
 import com.schemaplexai.agent.engine.mapper.SfAgentExecutionMapper;
 import com.schemaplexai.agent.engine.state.AgentExecutionState;
 import com.schemaplexai.agent.engine.state.AgentStateMachine;
-import com.schemaplexai.common.constants.CommonConstants;
+import com.schemaplexai.common.redis.TenantRedisKeyResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -27,7 +27,8 @@ public class AgentExecutionLifecycleService {
         if (execution == null) {
             throw new IllegalArgumentException("Execution not found: " + executionId);
         }
-        String key = String.format(CommonConstants.REDIS_KEY_EXECUTION_PAUSED, executionId);
+        String key = TenantRedisKeyResolver.executionPaused(
+                execution.getTenantId(), String.valueOf(executionId));
         redisTemplate.opsForValue().set(key, reason.name(), Duration.ofHours(24));
         stateMachine.transition(AgentExecutionState.PAUSED, execution);
         log.info("Execution {} paused, reason: {}", executionId, reason);
@@ -38,7 +39,8 @@ public class AgentExecutionLifecycleService {
         if (execution == null) {
             throw new IllegalArgumentException("Execution not found: " + executionId);
         }
-        String key = String.format(CommonConstants.REDIS_KEY_EXECUTION_PAUSED, executionId);
+        String key = TenantRedisKeyResolver.executionPaused(
+                execution.getTenantId(), String.valueOf(executionId));
         redisTemplate.delete(key);
         stateMachine.transition(AgentExecutionState.READY, execution);
         log.info("Execution {} resumed", executionId);
@@ -49,7 +51,8 @@ public class AgentExecutionLifecycleService {
         if (execution == null) {
             throw new IllegalArgumentException("Execution not found: " + executionId);
         }
-        String key = String.format(CommonConstants.REDIS_KEY_EXECUTION_PAUSED, executionId);
+        String key = TenantRedisKeyResolver.executionPaused(
+                execution.getTenantId(), String.valueOf(executionId));
         redisTemplate.delete(key);
         stateMachine.transition(AgentExecutionState.CANCELLED, execution);
         stateMachine.removeExecution(executionId);
