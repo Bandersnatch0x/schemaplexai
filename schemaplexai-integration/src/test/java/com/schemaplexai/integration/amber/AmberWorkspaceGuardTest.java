@@ -90,6 +90,18 @@ class AmberWorkspaceGuardTest {
     }
 
     @Test
+    void workspaceRootNotYetCreated_isAccepted() {
+        Path missingRoot = tempDir.resolve("not-created-yet");
+        AmberWorkspaceGuard missingGuard = new AmberWorkspaceGuard(missingRoot.toString());
+
+        Path resolved = missingGuard.resolveWorkspace(null);
+        assertThat(resolved).isEqualTo(missingRoot.toAbsolutePath().normalize());
+        assertThat(missingGuard.resolveSessionDir(resolved, 5L, "conv-5"))
+                .isEqualTo(missingRoot.toAbsolutePath().normalize()
+                        .resolve(".amber").resolve("sessions").resolve("schemaplex-conv-5"));
+    }
+
+    @Test
     void resolveWorkspace_shouldRejectSymlinkComponentEscapingRoot() {
         Path link = tempDir.resolve("escape-link");
         try {
