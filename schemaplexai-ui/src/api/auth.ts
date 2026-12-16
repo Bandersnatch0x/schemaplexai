@@ -5,6 +5,7 @@ import type { UserInfo, Tenant } from '@/types'
 export interface LoginPayload {
   username: string
   password: string
+  tenantId: string
 }
 
 export interface LoginResult {
@@ -29,8 +30,13 @@ export function getCurrentUser(): Promise<UserInfo> {
   return request.get<UserInfo>('/system/users/current')
 }
 
-export function getTenantList(): Promise<Tenant[]> {
-  return request.get<Tenant[]>('/system/tenants')
+interface TenantPage {
+  records?: Tenant[]
+}
+
+export async function getTenantList(): Promise<Tenant[]> {
+  const result = await request.get<Tenant[] | TenantPage>('/system/tenants')
+  return Array.isArray(result) ? result : result?.records ?? []
 }
 
 export function saveAuth(result: LoginResult, tenantId: string) {

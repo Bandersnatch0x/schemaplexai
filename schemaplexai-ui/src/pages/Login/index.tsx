@@ -17,10 +17,12 @@ interface DefaultTenantHint {
   badge?: string
 }
 
+const DEFAULT_TENANT_ID = import.meta.env.VITE_DEFAULT_TENANT_ID || 'default'
+
 const DEFAULT_TENANT_HINT: DefaultTenantHint = {
-  id: 'default',
-  code: 'DEFAULT',
-  name: 'Default Workspace',
+  id: DEFAULT_TENANT_ID,
+  code: DEFAULT_TENANT_ID === 'default' ? 'DEFAULT' : DEFAULT_TENANT_ID.slice(0, 6).toUpperCase(),
+  name: DEFAULT_TENANT_ID === 'default' ? 'Default Workspace' : `Workspace · ${DEFAULT_TENANT_ID}`,
   badge: 'PRIMARY',
 }
 
@@ -232,14 +234,14 @@ export default function Login() {
 
     setLoading(true)
     try {
-      const result = await login({ username: trimmedUser, password })
+      const result = await login({ username: trimmedUser, password, tenantId: tenantHint.id })
       saveAuth(result, tenantHint.id)
 
       const tenants = await getTenantList()
       setTenants(tenants)
 
       const resolvedTenant: Tenant =
-        tenants.find(t => t.id === tenantHint.id) ||
+        tenants.find(t => String(t.id) === tenantHint.id) ||
         tenants[0] ||
         { id: tenantHint.id, name: tenantHint.name, code: tenantHint.code }
 
