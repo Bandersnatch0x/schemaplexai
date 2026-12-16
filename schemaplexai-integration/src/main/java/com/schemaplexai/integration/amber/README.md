@@ -73,7 +73,7 @@ REST API 端点（integration 服务，默认端口 8088）。
 
 | 端点 | 方法 | 说明 |
 |------|------|------|
-| `/governance/amber/export/{executionId}` | POST | 导出执行记录（需要 `X-Tenant-Id`） |
+| `/governance/amber/export/{executionId}` | POST | 导出执行记录（需要网关受信标记 + `X-Tenant-Id`） |
 | `/governance/amber/report` | GET | 生成治理报告 |
 | `/governance/amber/handoff-bundle` | POST | 生成移交包 |
 | `/governance/amber/audit` | GET | 运行审计 |
@@ -92,7 +92,19 @@ REST API 端点（integration 服务，默认端口 8088）。
 amber:
   # Amber 允许的工作空间根目录，默认 ${user.dir}/.amber-workspaces
   workspace-root: ${user.dir}/.amber-workspaces
+
+integration:
+  gateway:
+    # 网关注入的 X-Gateway-Trust-Token 共享密钥；未配置时拒绝携带 X-Tenant-Id 的请求（401）
+    trust-token: ${INTEGRATION_GATEWAY_TRUST_TOKEN:}
 ```
+
+### 网关受信约定
+
+`integration` 服务不直接信任 `X-Tenant-Id`。网关完成认证后必须剥离客户端自带的
+`X-Tenant-Id` 与 `X-Gateway-Trust-Token`，并在转发到 `/integration/**` 时注入
+`X-Gateway-Trust-Token: ${INTEGRATION_GATEWAY_TRUST_TOKEN}`。服务端用常量时间比较
+校验该标记，通过后才读取 `X-Tenant-Id` 绑定租户上下文；缺省未配置共享密钥时默认拒绝。
 
 ## 安装
 
@@ -132,9 +144,9 @@ curl -X POST http://localhost:8082/agent/execute \
 
 # 返回: {"executionId": 12345}
 
-# 2. 导出为 Amber 格式（X-Tenant-Id 由网关按 JWT 注入）
-curl -X POST "http://localhost:8088/governance/amber/export/12345?workspaceRoot=demo-project" \
-  -H "X-Tenant-Id: 1"
+# 2. 导出为 Amber 格式（经网关调用，网关按 JWT 注入 X-Tenant-Id 与 X-Gateway-Trust-Token）
+curl -X POST "http://localhost:8080/integration/governance/amber/export/12345?workspaceRoot=demo-project" \
+  -H "Authorization: Bearer <token>"
 
 # 返回:
 # {
