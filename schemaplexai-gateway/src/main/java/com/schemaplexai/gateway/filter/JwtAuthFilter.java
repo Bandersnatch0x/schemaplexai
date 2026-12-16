@@ -103,7 +103,8 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             if (StringUtils.hasText(tenantId)) {
                 builder.header(CommonConstants.HEADER_TENANT_ID, tenantId);
             }
-            if (StringUtils.hasText(gatewayTrustToken) && path.startsWith("/integration/")) {
+            if (StringUtils.hasText(gatewayTrustToken)
+                    && (path.startsWith("/integration/") || path.startsWith("/governance/"))) {
                 builder.header(CommonConstants.HEADER_GATEWAY_TRUST_TOKEN, gatewayTrustToken);
             }
 
