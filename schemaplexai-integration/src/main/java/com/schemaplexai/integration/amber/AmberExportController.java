@@ -1,7 +1,5 @@
 package com.schemaplexai.integration.amber;
 
-import com.schemaplexai.common.constants.CommonConstants;
-import com.schemaplexai.common.context.TenantContextHolder;
 import com.schemaplexai.common.result.Result;
 import com.schemaplexai.common.result.ResultCode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,11 +55,8 @@ public class AmberExportController {
     @Operation(summary = "导出执行记录", description = "将 SchemaPlexAI 执行记录导出为 Amber Protocol 治理格式")
     public Result<AmberExportResult> exportExecution(
             @Parameter(description = "执行 ID") @PathVariable Long executionId,
-            @Parameter(description = WORKSPACE_ROOT_DESCRIPTION) @RequestParam(required = false) String workspaceRoot,
-            @RequestHeader(value = CommonConstants.HEADER_TENANT_ID, required = false) String tenantIdHeader) {
-        String previousTenantId = TenantContextHolder.getTenantId();
+            @Parameter(description = WORKSPACE_ROOT_DESCRIPTION) @RequestParam(required = false) String workspaceRoot) {
         try {
-            bindTenantContext(tenantIdHeader);
             Path targetDir = workspaceGuard.resolveWorkspace(workspaceRoot);
             Path sessionDir = exporter.exportExecution(executionId, targetDir);
 
@@ -79,8 +73,6 @@ public class AmberExportController {
         } catch (Exception e) {
             log.error("Failed to export execution {} to Amber format", executionId, e);
             return Result.error("Export failed: " + e.getMessage());
-        } finally {
-            restoreTenantContext(previousTenantId);
         }
     }
 
@@ -158,33 +150,6 @@ public class AmberExportController {
         } catch (Exception e) {
             log.error("Failed to run doctor", e);
             return Result.error("Doctor check failed: " + e.getMessage());
-        }
-    }
-
-    /**
-     * 从网关注入的 X-Tenant-Id 绑定租户上下文。
-     *
-     * <p>若上层已基于已验证身份写入租户上下文，则头部只允许与之相同，否则拒绝；
-     * 网关必须剥离客户端自带的同名头再按 JWT 重新注入。
-     */
-    private void bindTenantContext(String tenantIdHeader) {
-        if (tenantIdHeader == null || tenantIdHeader.isBlank()) {
-            return;
-        }
-        String headerTenantId = tenantIdHeader.trim();
-        String existingTenantId = TenantContextHolder.getTenantId();
-        if (existingTenantId != null && !existingTenantId.isBlank()
-                && !existingTenantId.equals(headerTenantId)) {
-            throw new IllegalArgumentException("Tenant header does not match tenant context");
-        }
-        TenantContextHolder.setTenantId(headerTenantId);
-    }
-
-    private void restoreTenantContext(String previousTenantId) {
-        if (previousTenantId == null) {
-            TenantContextHolder.clear();
-        } else {
-            TenantContextHolder.setTenantId(previousTenantId);
         }
     }
 
