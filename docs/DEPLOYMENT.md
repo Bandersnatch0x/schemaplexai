@@ -95,6 +95,10 @@ SPRING_RABBITMQ_PASSWORD=sf_password
 # JWT
 SECURITY_JWT_SECRET=<change-me-32-byte-base64>
 SECURITY_JWT_TTL_MS=7200000
+
+# Gateway trust marker (gateway, system and integration must share the same value)
+# Empty default rejects tenant headers on system/integration; rotate all three together.
+INTEGRATION_GATEWAY_TRUST_TOKEN=<change-me-shared-secret>
 ```
 
 ### Required (agent-engine)
