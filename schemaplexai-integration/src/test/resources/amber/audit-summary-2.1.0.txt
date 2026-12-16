@@ -1,0 +1,12 @@
+Audit summary: {{WORKSPACE}}
+Read-only: true
+Target type: unharnessed-target-repo
+Existing Amber starter files: 0
+Missing Amber starter files: 20
+Suggested additions: 20
+Existing docs: 7
+Wiki-like files: 6
+Conflicts: 0
+Unknowns:
+  - No package, test, build, or verification command detected.
+Next safe command: node scripts/amber.js init --target "{{WORKSPACE}}"

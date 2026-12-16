@@ -1,0 +1,297 @@
+{
+  "target": "/workspace/demo",
+  "generatedAt": "2026-12-16T08:53:15.571Z",
+  "productValueLoop": "Assess repo -> Score risks -> Recommend next actions -> Run governed workflow -> Verify evidence -> Produce handoff bundle",
+  "decision": "warn",
+  "scores": {
+    "governance": 68,
+    "evidence": 100,
+    "continuity": 80,
+    "safety": 90,
+    "maintenance": 100,
+    "overall": 86
+  },
+  "summary": {
+    "features": 0,
+    "featureEvidence": 0,
+    "readinessFindings": 5,
+    "staleDocs": 0,
+    "maintenanceErrors": 0
+  },
+  "readiness": {
+    "decision": "warn",
+    "findings": [
+      {
+        "severity": "warning",
+        "id": "missing-governance-doc",
+        "message": "Governance document is missing: .amber/governance/POLICY.md",
+        "file": ".amber/governance/POLICY.md"
+      },
+      {
+        "severity": "warning",
+        "id": "missing-governance-doc",
+        "message": "Governance document is missing: .amber/governance/BOUNDARIES.md",
+        "file": ".amber/governance/BOUNDARIES.md"
+      },
+      {
+        "severity": "warning",
+        "id": "missing-governance-doc",
+        "message": "Governance document is missing: .amber/governance/AUDIT_LOG.md",
+        "file": ".amber/governance/AUDIT_LOG.md"
+      },
+      {
+        "severity": "warning",
+        "id": "missing-security-standard",
+        "message": "Security governance standard is missing: standards/security-governance.json"
+      },
+      {
+        "severity": "warning",
+        "id": "missing-governance-rules",
+        "message": "No .amber/governance/rules.json found; governed execution will use built-in defaults."
+      }
+    ],
+    "sections": {
+      "policy": {
+        "policy": {
+          "gates": {
+            "auto": "approve",
+            "user-approval": "block",
+            "step-confirm": "block"
+          },
+          "retry": {
+            "maxAttempts": 3,
+            "backoffMs": [
+              1000,
+              5000,
+              15000
+            ],
+            "retryableStages": [
+              "implement",
+              "verify"
+            ]
+          },
+          "budget": {
+            "onExceed": "pause"
+          },
+          "notifications": {
+            "email": {
+              "enabled": false
+            },
+            "slack": {
+              "enabled": false
+            }
+          }
+        },
+        "defaults": {
+          "gates": {
+            "auto": "approve",
+            "user-approval": "block",
+            "step-confirm": "block"
+          },
+          "retry": {
+            "maxAttempts": 3,
+            "backoffMs": [
+              1000,
+              5000,
+              15000
+            ],
+            "retryableStages": [
+              "implement",
+              "verify"
+            ]
+          },
+          "budget": {
+            "onExceed": "pause"
+          },
+          "notifications": {
+            "email": {
+              "enabled": false
+            },
+            "slack": {
+              "enabled": false
+            }
+          }
+        },
+        "overrides": [],
+        "errors": [],
+        "warnings": []
+      },
+      "docs": {
+        "governanceDir": ".amber/governance",
+        "required": [
+          {
+            "name": "POLICY.md",
+            "path": ".amber/governance/POLICY.md",
+            "present": false
+          },
+          {
+            "name": "BOUNDARIES.md",
+            "path": ".amber/governance/BOUNDARIES.md",
+            "present": false
+          },
+          {
+            "name": "AUDIT_LOG.md",
+            "path": ".amber/governance/AUDIT_LOG.md",
+            "present": false
+          }
+        ],
+        "missing": [
+          ".amber/governance/POLICY.md",
+          ".amber/governance/BOUNDARIES.md",
+          ".amber/governance/AUDIT_LOG.md"
+        ],
+        "present": []
+      },
+      "routes": {
+        "routesDir": "routes",
+        "count": 0,
+        "routes": [],
+        "errors": [],
+        "withoutGates": [],
+        "withUserApprovalGates": []
+      },
+      "workflowPacks": {
+        "count": 0,
+        "packs": [],
+        "missingReviewGates": [],
+        "missingWorktreeIsolation": [],
+        "readErrors": []
+      },
+      "security": {
+        "standardPath": "standards/security-governance.json",
+        "standardExists": false,
+        "linkedPacks": [],
+        "securityNamedPacks": [],
+        "unlinkedSecurityPacks": []
+      },
+      "evidence": {
+        "stateDir": ".amber",
+        "sessionCount": 1,
+        "executionCount": 0,
+        "commandCount": 0,
+        "approvalCount": 0,
+        "hasEvidence": true
+      },
+      "glx": {
+        "rulesMissing": true,
+        "unsafeDefaultAllow": false,
+        "tamperedLedgers": []
+      }
+    }
+  },
+  "maintenance": {
+    "staleDocs": [],
+    "wikiLint": {
+      "ciCommand": "node scripts/amber.js wiki --target \"/workspace/demo\" --dry-run --json",
+      "localCommand": "node scripts/validate-wiki.js --target \"/workspace/demo\"",
+      "check": "wiki-link-and-starter-file-lint",
+      "errors": [
+        "docs/wiki directory is missing."
+      ],
+      "warnings": []
+    },
+    "scaffoldDrift": {
+      "target": "/workspace/demo",
+      "installed": false,
+      "amberVersion": null,
+      "provenanceInferred": false,
+      "files": [],
+      "counts": {
+        "fresh": 0,
+        "stale": 0,
+        "customized": 0,
+        "ambiguous": 0,
+        "missing": 0
+      },
+      "refreshCommand": "node scripts/amber.js init --target \"/workspace/demo\" --refresh-amber-owned",
+      "note": "No install provenance found. Run `amber init` to enable scaffold-drift detection."
+    },
+    "artifactDrift": {
+      "target": "/workspace/demo",
+      "available": false,
+      "note": "feature_list.json not found or unreadable"
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "workflowEffectiveness": {
+    "available": true,
+    "noProgress": [],
+    "confidence": {
+      "available": false,
+      "summary": "confidence gating: unavailable"
+    }
+  },
+  "memoryChannelMix": null,
+  "attemptMetrics": {
+    "sessions": 0,
+    "attempts_requested_total": 0,
+    "attempts_admitted_total": 0,
+    "attempts_denied_total": 0,
+    "attempts_still_open": 0,
+    "attempts_settled_total": {},
+    "policy_evaluated_total": 0,
+    "policy_denials_total": 0,
+    "budget_exhausted_total": 0,
+    "repeatedDenials": []
+  },
+  "nextActions": [
+    {
+      "id": "lifecycle-verify",
+      "severity": "medium",
+      "why": "the session has no verification evidence yet.",
+      "command": "node scripts/amber.js session verify --session schemaplex-conv-1 --execute --target /workspace/demo --command '<confirm-verification-command>' --confirm",
+      "expectedOutcome": "Lifecycle advances past: Record session verification.",
+      "blocks": [
+        "product-loop",
+        "next-command"
+      ],
+      "finding": "Record session verification"
+    },
+    {
+      "id": "missing-governance-doc",
+      "severity": "medium",
+      "why": "Missing governance documents leave policy, boundary, or audit context invisible.",
+      "command": "node scripts/amber.js governance docs --target /workspace/demo",
+      "expectedOutcome": "Required governance documents exist under .amber/governance.",
+      "blocks": [
+        "governance-score",
+        "handoff-readiness"
+      ],
+      "finding": "Governance document is missing: .amber/governance/POLICY.md"
+    },
+    {
+      "id": "missing-governance-rules",
+      "severity": "medium",
+      "why": "Built-in defaults are safe, but a repository-local policy is easier to inspect and hand off.",
+      "command": "node scripts/amber.js governance rules init --target /workspace/demo",
+      "expectedOutcome": ".amber/governance/rules.json exists with defaultAction=deny.",
+      "blocks": [
+        "governance-score",
+        "safety-score"
+      ],
+      "finding": "No .amber/governance/rules.json found; governed execution will use built-in defaults."
+    },
+    {
+      "id": "missing-security-standard",
+      "severity": "medium",
+      "why": "Security pack claims need an auditable standard to map controls and gaps.",
+      "command": "node scripts/amber.js governance standards init --target /workspace/demo",
+      "expectedOutcome": "Creates standards/security-governance.json (declarative security-governance standard), clearing this finding. Re-run `governance standards` to map coverage.",
+      "blocks": [
+        "safety-score",
+        "governance-score"
+      ],
+      "finding": "Security governance standard is missing: standards/security-governance.json"
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "Governance document is missing: .amber/governance/POLICY.md",
+    "Governance document is missing: .amber/governance/BOUNDARIES.md",
+    "Governance document is missing: .amber/governance/AUDIT_LOG.md",
+    "Security governance standard is missing: standards/security-governance.json",
+    "No .amber/governance/rules.json found; governed execution will use built-in defaults."
+  ],
+  "text": "Amber Governance Report: /workspace/demo\nDecision: warn\nAmber Readiness Score: 86/100\nProduct Value Loop: Assess repo -> Score risks -> Recommend next actions -> Run governed workflow -> Verify evidence -> Produce handoff bundle\nScores:\n  Overall: 86/100\n  Governance: 68/100\n  Evidence: 100/100\n  Continuity: 80/100\n  Safety: 90/100\n  Maintenance: 100/100\nNext Actions:\n  - [medium] lifecycle-verify: the session has no verification evidence yet.\n    Run: node scripts/amber.js session verify --session schemaplex-conv-1 --execute --target /workspace/demo --command '<confirm-verification-command>' --confirm\n  - [medium] missing-governance-doc: Missing governance documents leave policy, boundary, or audit context invisible.\n    Run: node scripts/amber.js governance docs --target /workspace/demo\n  - [medium] missing-governance-rules: Built-in defaults are safe, but a repository-local policy is easier to inspect and hand off.\n    Run: node scripts/amber.js governance rules init --target /workspace/demo\n  - [medium] missing-security-standard: Security pack claims need an auditable standard to map controls and gaps.\n    Run: node scripts/amber.js governance standards init --target /workspace/demo\nWorkflow Effectiveness:\n  confidence gating: unavailable\n  No-progress findings: 0\nRepeated Denials (>= 3):\n  - none\nMemory Nomination Mix:\n  No memory nominations recorded yet."
+}

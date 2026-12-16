@@ -80,7 +80,7 @@ public class AmberExportController {
      * 生成治理报告
      */
     @GetMapping("/report")
-    @Operation(summary = "生成治理报告", description = "调用 Amber CLI 生成治理报告 (readiness, risks, next actions)")
+    @Operation(summary = "生成治理报告", description = "调用 Amber CLI governance report --json 生成治理报告 (decision, scores, next actions)")
     public Result<AmberGovernanceReport> generateReport(
             @Parameter(description = WORKSPACE_ROOT_DESCRIPTION) @RequestParam(required = false) String workspaceRoot) {
         try {
@@ -99,13 +99,13 @@ public class AmberExportController {
      * 生成 handoff bundle
      */
     @PostMapping("/handoff-bundle")
-    @Operation(summary = "生成 handoff bundle", description = "生成 Amber 移交包 (包含所有治理元数据的可移植归档)")
-    public Result<String> generateHandoffBundle(
+    @Operation(summary = "生成 handoff bundle", description = "生成 Amber 移交包，返回 bundle 路径；CLI 已写出 bundle 但检查项未通过时附带 warnings")
+    public Result<AmberHandoffBundleResult> generateHandoffBundle(
             @Parameter(description = WORKSPACE_ROOT_DESCRIPTION) @RequestParam(required = false) String workspaceRoot) {
         try {
             Path targetDir = workspaceGuard.resolveWorkspace(workspaceRoot);
-            Path bundlePath = governanceService.generateHandoffBundle(targetDir);
-            return Result.success(bundlePath.toString());
+            AmberHandoffBundleResult result = governanceService.generateHandoffBundle(targetDir);
+            return Result.success(result);
         } catch (IllegalArgumentException e) {
             log.warn("Amber handoff bundle rejected: {}", e.getMessage());
             return Result.error(ResultCode.PARAM_ERROR.getCode(), e.getMessage());
@@ -138,8 +138,8 @@ public class AmberExportController {
      * 运行 doctor 检查
      */
     @GetMapping("/doctor")
-    @Operation(summary = "运行 doctor", description = "调用 Amber doctor 验证 Amber 安装和配置")
-    public Result<String> runDoctor(
+    @Operation(summary = "运行 doctor", description = "调用 Amber doctor --json 返回结构化检查结果与 FAIL 项列表")
+    public Result<AmberDoctorResult> runDoctor(
             @Parameter(description = WORKSPACE_ROOT_DESCRIPTION) @RequestParam(required = false) String workspaceRoot) {
         try {
             Path targetDir = workspaceGuard.resolveWorkspace(workspaceRoot);
