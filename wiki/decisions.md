@@ -1,11 +1,11 @@
-<!-- AUTO-GENERATED: sync-wiki.sh at 2026-05-28T16:37:43Z -->
+<!-- AUTO-GENERATED: sync-wiki.sh at 2026-12-16T03:37:27Z -->
 
 ---
 title: Architecture Decision Records Index
 type: index
 source: auto-generated
-creation_date: 2026-05-29
-update_date: 2026-05-29
+creation_date: 2026-12-16
+update_date: 2026-12-16
 tags: [decisions, adr]
 confidence: high
 ---
