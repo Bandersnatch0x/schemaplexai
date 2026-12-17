@@ -2,9 +2,9 @@ name: SchemaPlexAI CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, master]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, master]
 
 jobs:
   security-trivy:
@@ -234,3 +234,123 @@ jobs:
         with:
           name: e2e-report
           path: schemaplexai-ui/test-results/
+
+  e2e-cross-layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sf_user
+          POSTGRES_PASSWORD: ci_e2e_test_password
+          POSTGRES_DB: schemaplexai
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sf_user -d schemaplexai"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_EXTERNAL_INFRA: '1'
+      DB_PASSWORD: ci_e2e_test_password
+      PG_BIN: /usr/bin
+      PG_PORT: '5432'
+      REDIS_PORT: '6379'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # Exclude docs-only symlinks whose target names exceed the runner symlink limit.
+          sparse-checkout: |
+            /*
+            !/docs/standards/coding-style.md
+            !/docs/standards/feature-workflow.md
+            !/docs/standards/review-checklists.md
+          sparse-checkout-cone-mode: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: schemaplexai-ui/package-lock.json
+
+      - name: Install PostgreSQL client and Redis CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client redis-tools
+
+      - name: Install frontend dependencies
+        run: |
+          cd schemaplexai-ui
+          npm ci
+
+      - name: Install Playwright browsers
+        run: |
+          cd schemaplexai-ui
+          npx playwright install --with-deps chromium
+
+      - name: Initialize database schema and seed
+        env:
+          PGPASSWORD: ci_e2e_test_password
+          PGCLIENTENCODING: UTF8
+        run: |
+          set -euo pipefail
+          PSQL="psql -h 127.0.0.1 -p 5432 -U sf_user -d schemaplexai -v ON_ERROR_STOP=1 -q"
+          # 04-notification.sql duplicates sf_notification already created by
+          # 03-init-schema-others.sql and fails on a fresh database.
+          for f in \
+            docker/postgres/init/01-init-schema.sql \
+            docker/postgres/init/02-init-schema-agent.sql \
+            docker/postgres/init/03-init-schema-others.sql \
+            docker/postgres/init/009_observability.sql \
+            docker/postgres/migrations/20261214_spec_governance_g1.sql \
+            docker/postgres/migrations/20261214_spec_governance_g3.sql \
+            docker/postgres/migrations/20261214_spec_governance_g4.sql; do
+            echo "Applying $f"
+            $PSQL -f "$f"
+          done
+          echo "Applying docker/postgres/seeds/20261214_spec_rbac_seed.sql"
+          $PSQL -v tenant_id=910001 -f docker/postgres/seeds/20261214_spec_rbac_seed.sql
+
+      - name: Start cross-layer backend stack
+        run: scripts/e2e-cross-layer-env.sh up
+
+      - name: Run cross-layer Amber E2E
+        run: |
+          cd schemaplexai-ui
+          NO_PROXY=localhost,127.0.0.1,::1 no_proxy=localhost,127.0.0.1,::1 \
+            E2E_CROSS_LAYER=1 E2E_CROSS_LAYER_GATEWAY_URL=http://localhost:8080 \
+            npx playwright test e2e/cross-layer-amber-export.spec.ts --reporter=line
+
+      - name: Stop cross-layer backend stack
+        if: always()
+        run: scripts/e2e-cross-layer-env.sh down
+
+      - name: Upload cross-layer E2E logs
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-cross-layer-logs
+          path: |
+            .e2e-runtime/logs/
+            schemaplexai-ui/test-results/
+          if-no-files-found: ignore
