@@ -22,8 +22,7 @@ jobs:
           cache-dependency-path: '**/pom.xml'
 
       - name: Prewarm Maven dependencies
-        run: mvn -B -ntp -DskipTests dependency:resolve
-        continue-on-error: true
+        run: mvn -B -ntp -DskipTests install
 
       - name: Run Trivy vulnerability scanner in repo mode
         uses: aquasecurity/trivy-action@master
