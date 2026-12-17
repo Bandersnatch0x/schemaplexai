@@ -20,8 +20,11 @@
 # Notes:
 # - PostgreSQL data dir / password file are the shared local test instance
 #   (defaults under D:/code_space/pgtest); override with PG_DATA / PG_PASSWORD_FILE.
-# - `down` stops PostgreSQL and Redis only when this script started them
-#   (marker files under .e2e-runtime/), so a shared instance is left alone.
+# - `E2E_EXTERNAL_INFRA=1` uses an already-running Postgres/Redis (CI service
+#   containers): PG_BIN points at psql, DB_PASSWORD supplies the password, and
+#   neither service is started, stopped, or requires PG_DATA/PG_PASSWORD_FILE.
+# - Otherwise `down` stops PostgreSQL and Redis only when this script started
+#   them (marker files under .e2e-runtime/), so a shared instance is left alone.
 # - Fixture ids are fixed in the 910001 segment:
 #   sf_tenant/sf_user/sf_agent_execution/sf_agent_execution_log/
 #   sf_agent_execution_snapshot id=910001, tenant_id=910001,
@@ -42,6 +45,7 @@ PG_BIN="${PG_BIN:-D:/code_space/pgtest/pgsql/bin}"
 PG_DATA="${PG_DATA:-D:/code_space/pgtest/data}"
 PG_PORT="${PG_PORT:-5433}"
 PG_PASSWORD_FILE="${PG_PASSWORD_FILE:-D:/code_space/pgtest/pwfile.txt}"
+EXTERNAL_INFRA="${E2E_EXTERNAL_INFRA:-0}"
 PG_USER="sf_user"
 PG_DB="schemaplexai"
 
@@ -74,12 +78,26 @@ GATEWAY_JAR="schemaplexai-gateway/target/schemaplexai-gateway-1.0.0-SNAPSHOT.jar
 log() { printf '[e2e-env] %s\n' "$*"; }
 die() { printf '[e2e-env] ERROR: %s\n' "$*" >&2; exit 1; }
 
-pg_up() { [ -f "$PG_PASSWORD_FILE" ] && "$PG_CTL" -D "$PG_DATA" status >/dev/null 2>&1; }
+pg_up() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then
+    PGPASSWORD="${DB_PASSWORD:-}" "$PSQL" -w -h 127.0.0.1 -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" \
+      -tAc 'SELECT 1' >/dev/null 2>&1
+  else
+    [ -f "$PG_PASSWORD_FILE" ] && "$PG_CTL" -D "$PG_DATA" status >/dev/null 2>&1
+  fi
+}
 redis_up() { redis-cli -p "$REDIS_PORT" ping 2>/dev/null | grep -q PONG; }
 # Any HTTP response (including 4xx) means the embedded server is listening.
 http_up() { curl --noproxy '*' -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" 2>/dev/null; }
 
-db_password() { tr -d '\r\n' < "$PG_PASSWORD_FILE"; }
+db_password() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then
+    [ -n "${DB_PASSWORD:-}" ] || die "DB_PASSWORD is required when E2E_EXTERNAL_INFRA=1"
+    printf '%s' "$DB_PASSWORD"
+  else
+    tr -d '\r\n' < "$PG_PASSWORD_FILE"
+  fi
+}
 
 port_bindable() {
   local port="$1"
@@ -153,6 +171,11 @@ ensure_jars() {
 }
 
 start_pg() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then
+    pg_up || die "external postgres not reachable on 127.0.0.1:$PG_PORT"
+    log "using external postgres on 127.0.0.1:$PG_PORT"
+    return 0
+  fi
   if pg_up; then
     log "postgres already running on 127.0.0.1:$PG_PORT"
     return 0
@@ -166,6 +189,11 @@ start_pg() {
 }
 
 start_redis() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then
+    redis_up || die "external redis not reachable on 127.0.0.1:$REDIS_PORT"
+    log "using external redis on 127.0.0.1:$REDIS_PORT"
+    return 0
+  fi
   if redis_up; then
     log "redis already running on 127.0.0.1:$REDIS_PORT"
     return 0
@@ -211,7 +239,7 @@ SQL
 
 cleanup_data() {
   rm -rf "$AMBER_ROOT"
-  [ -f "$PG_PASSWORD_FILE" ] || return 0
+  if [ "$EXTERNAL_INFRA" != "1" ] && [ ! -f "$PG_PASSWORD_FILE" ]; then return 0; fi
   if pg_up; then
     log "removing fixture rows (ids 910001)"
     PGPASSWORD="$(db_password)" "$PSQL" -h 127.0.0.1 -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" \
@@ -312,6 +340,7 @@ stop_service() {
 }
 
 stop_redis() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then return 0; fi
   if [ -f "$RUNTIME_DIR/redis.started" ]; then
     if redis_up; then
       log "stopping redis"
@@ -322,6 +351,7 @@ stop_redis() {
 }
 
 stop_pg() {
+  if [ "$EXTERNAL_INFRA" = "1" ]; then return 0; fi
   if [ -f "$RUNTIME_DIR/pg.started" ]; then
     if pg_up; then
       log "stopping postgres"
