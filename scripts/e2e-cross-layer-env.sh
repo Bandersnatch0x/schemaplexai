@@ -32,8 +32,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# pwd -W keeps Windows drive paths (D:/...) so Windows exes (java, pg_ctl) accept them.
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -W)"
+# pwd -W keeps Windows drive paths (D:/...) for Windows exes; Linux pwd lacks -W.
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && { pwd -W 2>/dev/null || pwd; })"
 cd "$ROOT_DIR"
 
 RUNTIME_DIR="${E2E_RUNTIME_DIR:-$ROOT_DIR/.e2e-runtime}"
