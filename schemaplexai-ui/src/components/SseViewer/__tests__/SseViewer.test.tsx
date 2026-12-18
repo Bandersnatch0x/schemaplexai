@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import SseViewer from '../index'
 import { useSseStore } from '@/stores/sseStore'
+import type { SseEvent } from '@/types'
 
 vi.mock('@/stores/sseStore', () => ({
   useSseStore: vi.fn(),
@@ -12,7 +13,7 @@ describe('SseViewer', () => {
     vi.clearAllMocks()
   })
 
-  const mockStore = (events: any[], connected: boolean, connecting: boolean) => {
+  const mockStore = (events: SseEvent[], connected: boolean, connecting: boolean) => {
     vi.mocked(useSseStore).mockReturnValue({ events, connected, connecting } as ReturnType<typeof useSseStore>)
   }
 

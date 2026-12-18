@@ -125,7 +125,7 @@ jobs:
         run: mvn test
 
       - name: Check test coverage (JaCoCo all modules)
-        run: mvn jacoco:check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine,schemaplexai-context,schemaplexai-web,schemaplexai-agent-config,schemaplexai-integration,schemaplexai-ops,schemaplexai-admin,schemaplexai-spec,schemaplexai-quality,schemaplexai-workflow,schemaplexai-task -am
+        run: mvn jacoco:report@report jacoco:check@check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine,schemaplexai-context,schemaplexai-web,schemaplexai-agent-config,schemaplexai-integration,schemaplexai-ops,schemaplexai-admin,schemaplexai-spec,schemaplexai-quality,schemaplexai-workflow,schemaplexai-task
 
       - name: Run SpotBugs analysis
         run: mvn spotbugs:check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine -am
