@@ -8,7 +8,7 @@ test.describe('Smoke — app loads and login page is reachable', () => {
     await page.waitForTimeout(800)
 
     // Verify the page title / brand is present
-    await expect(page.locator('text=SchemaPlex')).toBeVisible()
+    await expect(page.getByText('SchemaPlex', { exact: true })).toBeVisible()
 
     // Verify login form inputs exist
     await expect(page.locator('[data-testid="login-username"]')).toBeVisible()

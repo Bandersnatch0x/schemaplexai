@@ -29,8 +29,8 @@ class AuditIntegrityJobTest {
     @Test
     @DisplayName("Flags corrupted events with mismatched hash")
     void flagsCorruptedEvents() {
-        SfAuditEvent good = createEvent("TOOL_CALLED", "{\"tool\":\"git.push\"}");
-        SfAuditEvent bad = createEvent("TOOL_CALLED", "{\"tampered\":true}");
+        SfAuditEvent good = createEvent(1L, "TOOL_CALLED", "{\"tool\":\"git.push\"}");
+        SfAuditEvent bad = createEvent(2L, "TOOL_CALLED", "{\"tampered\":true}");
         // Manually set a hash that won't match
         bad.setContentHash("invalidhash");
 
@@ -52,9 +52,9 @@ class AuditIntegrityJobTest {
         verify(auditEventMapper, never()).markCorrupted(any());
     }
 
-    private SfAuditEvent createEvent(String type, String payload) {
+    private SfAuditEvent createEvent(long id, String type, String payload) {
         SfAuditEvent event = new SfAuditEvent();
-        event.setId(System.currentTimeMillis());
+        event.setId(id);
         event.setEventType(type);
         event.setDetailsJson(payload);
         event.setOccurredAt(LocalDateTime.now());
