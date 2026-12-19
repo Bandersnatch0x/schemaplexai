@@ -64,6 +64,19 @@ class BaseEntityMetaObjectHandlerTest {
     }
 
     @Test
+    void insertFill_withBlankTenantContext_leavesTenantNull() {
+        TenantContextHolder.setTenantId("   ");
+        FillProbe probe = new FillProbe();
+
+        handler.insertFill(SystemMetaObject.forObject(probe));
+
+        assertThat(probe.getTenantId()).isNull();
+        assertThat(probe.getCreatedAt()).isNotNull();
+        assertThat(probe.getUpdatedAt()).isNotNull();
+        assertThat(probe.getDeleted()).isEqualTo(0);
+    }
+
+    @Test
     void insertFill_keepsExistingValues() {
         TenantContextHolder.setTenantId(TENANT_ONE);
         LocalDateTime explicitCreated = LocalDateTime.of(2020, 1, 2, 3, 4);
@@ -100,8 +113,31 @@ class BaseEntityMetaObjectHandlerTest {
         assertThat(probe.getUpdatedAt()).isEqualTo(oldUpdatedAt);
     }
 
+    @Test
+    void updateFill_ignoresObjectsWithoutTableInfo() {
+        UnregisteredProbe probe = new UnregisteredProbe();
+        Instant oldUpdatedAt = Instant.parse("2020-01-02T03:04:05Z");
+        probe.setUpdatedAt(oldUpdatedAt);
+
+        handler.updateFill(SystemMetaObject.forObject(probe));
+
+        assertThat(probe.getUpdatedAt()).isEqualTo(oldUpdatedAt);
+    }
+
     @TableName("sf_fill_probe")
     static class FillProbe extends BaseEntity {
+    }
+
+    static class UnregisteredProbe {
+        private Instant updatedAt;
+
+        public Instant getUpdatedAt() {
+            return updatedAt;
+        }
+
+        public void setUpdatedAt(Instant updatedAt) {
+            this.updatedAt = updatedAt;
+        }
     }
 
     @TableName("sf_plain_probe")

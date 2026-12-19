@@ -13,6 +13,17 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+
+      - name: Prewarm Maven dependencies
+        run: mvn -B -ntp -DskipTests install
+
       - name: Run Trivy vulnerability scanner in repo mode
         uses: aquasecurity/trivy-action@master
         with:
@@ -114,7 +125,7 @@ jobs:
         run: mvn test
 
       - name: Check test coverage (JaCoCo all modules)
-        run: mvn jacoco:check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine,schemaplexai-context,schemaplexai-web,schemaplexai-agent-config,schemaplexai-integration,schemaplexai-ops,schemaplexai-admin,schemaplexai-spec,schemaplexai-quality,schemaplexai-workflow,schemaplexai-task -am
+        run: mvn jacoco:report@report jacoco:check@check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine,schemaplexai-context,schemaplexai-web,schemaplexai-agent-config,schemaplexai-integration,schemaplexai-ops,schemaplexai-admin,schemaplexai-spec,schemaplexai-quality,schemaplexai-workflow,schemaplexai-task
 
       - name: Run SpotBugs analysis
         run: mvn spotbugs:check -pl schemaplexai-common,schemaplexai-model,schemaplexai-dao,schemaplexai-gateway,schemaplexai-system,schemaplexai-agent-engine -am
@@ -200,7 +211,7 @@ jobs:
           npx tsc --noEmit
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: frontend
     steps:
       - name: Checkout code
